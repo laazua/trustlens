@@ -8,4 +8,5 @@ members = [
   "crates/app-isolation",
   "crates/egress-health",
   "crates/egress-rotation",
+  "crates/egress-load-balance",
 ]

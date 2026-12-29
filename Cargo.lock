@@ -131,6 +131,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "egress-load-balance"
+version = "0.1.0"
+
+[[package]]
 name = "egress-rotation"
 version = "0.1.0"
 
