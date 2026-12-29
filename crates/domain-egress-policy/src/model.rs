@@ -33,3 +33,21 @@ pub enum MatchKind {
     SuffixWildcard,
     Default,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionRequest {
+    pub domain: String,
+}
+
+impl SelectionRequest {
+    pub fn new(domain: impl Into<String>) -> Self {
+        Self { domain: domain.into() }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectionResult {
+    pub candidates: Vec<String>,
+    pub matched_rule_id: Option<String>,
+    pub match_kind: MatchKind,
+}

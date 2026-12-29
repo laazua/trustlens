@@ -15,3 +15,13 @@ pub enum BindingSelectionError {
     #[error("invalid config: {source}")]
     InvalidConfig { source: BindingConfigError },
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NodeRegistryError {
+    #[error("invalid field `{field}`: {reason}")]
+    InvalidField { field: String, reason: String },
+    #[error("duplicate node id `{id}`")]
+    DuplicateId { id: String },
+    #[error("node `{id}` not found")]
+    NotFound { id: String },
+}

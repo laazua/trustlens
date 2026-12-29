@@ -7,4 +7,5 @@ members = [
   "crates/domain-egress-policy",
   "crates/app-isolation",
   "crates/egress-health",
+  "crates/egress-rotation",
 ]
