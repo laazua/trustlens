@@ -5,13 +5,19 @@ edition = "2024"
 
 [dependencies]
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util", "signal"] }
 url = "2"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
 egress-binding = { path = "../egress-binding" }
 domain-egress-policy = { path = "../domain-egress-policy" }
 egress-geo-policy = { path = "../egress-geo-policy" }
 egress-rotation = { path = "../egress-rotation" }
 egress-load-balance = { path = "../egress-load-balance" }
+
+[[bin]]
+name = "gateway-entry"
+path = "src/bin/gateway_entry.rs"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }
