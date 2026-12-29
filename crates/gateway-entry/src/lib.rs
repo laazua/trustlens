@@ -1,0 +1,15 @@
+pub mod audit;
+pub mod egress;
+pub mod entry;
+pub mod model;
+pub mod proxy;
+pub mod validate;
+
+pub use egress::{BoxedTunnel, EgressConnector};
+pub use entry::GatewayEntry;
+pub use model::{
+    EgressBinding, EgressHealthState, EgressKind, EntryError, EntryState, FailoverConfig,
+    ForwardingError, GatewayEntryConfig, GatewayEntryStatus, HealthView, RoutedGatewayEntryConfig,
+    TargetAddr,
+};
+pub use audit::{AuditOutcome, AuditSink, EgressAuditRecord, InMemoryAuditStore, NoopAuditSink};

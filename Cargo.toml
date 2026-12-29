@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/proxy-access",
+  "crates/gateway-entry",
+  "crates/egress-binding",
+  "crates/domain-egress-policy",
+  "crates/app-isolation",
+  "crates/egress-health",
+]

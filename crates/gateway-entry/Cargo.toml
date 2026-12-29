@@ -1,0 +1,14 @@
+[package]
+name = "gateway-entry"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }
+url = "2"
+egress-binding = { path = "../egress-binding" }
+domain-egress-policy = { path = "../domain-egress-policy" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }
