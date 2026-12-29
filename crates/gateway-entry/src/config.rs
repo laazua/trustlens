@@ -1,15 +1,26 @@
 use crate::egress::HttpProxyConnector;
-use crate::model::{EgressBinding, EgressKind, RoutedGatewayEntryConfig};
-use domain_egress_policy::DomainEgressPolicy;
+use crate::model::{EgressBinding, EgressKind, GeoFilterConfig, RoutedGatewayEntryConfig};
+use crate::{LoadBalanceCandidateSelector, RotationCandidateSelector};
+use domain_egress_policy::{AllowlistRule, DomainEgressPolicy, TargetAllowlist};
+use egress_geo_policy::{GeoNode, GeoRule};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct GatewayConfig {
     pub listen_addr: String,
     pub egresses: Vec<EgressConfig>,
     pub policy: PolicyConfig,
+    #[serde(default)]
+    pub allowlist: Option<AllowlistConfig>,
+    #[serde(default)]
+    pub failover: Option<FailoverFileConfig>,
+    #[serde(default)]
+    pub candidate_selector: Option<String>,
+    #[serde(default)]
+    pub geo_filter: Option<GeoFilterFileConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -22,10 +33,47 @@ pub struct EgressConfig {
 }
 
 fn default_enabled() -> bool { true }
+fn default_true() -> bool { true }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct PolicyConfig {
     pub default_egress_binding_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct AllowlistConfig {
+    pub rules: Vec<AllowlistRuleConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct AllowlistRuleConfig {
+    pub pattern: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct FailoverFileConfig {
+    pub candidates_by_primary: HashMap<String, Vec<String>>,
+    #[serde(default = "default_true")]
+    pub try_unknown: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct GeoFilterFileConfig {
+    pub rule: GeoRuleConfig,
+    pub nodes: Vec<GeoNodeConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct GeoRuleConfig {
+    pub country_code: String,
+    pub region: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct GeoNodeConfig {
+    pub id: String,
+    pub country_code: String,
+    pub region: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -71,12 +119,12 @@ impl GatewayConfig {
             if e.endpoint.trim().is_empty() {
                 return Err(ConfigError::Invalid { field: "egresses[].endpoint".to_string(), reason: "must not be empty".to_string() });
             }
-            // validate endpoint URL
             let u = url::Url::parse(&e.endpoint).map_err(|err| ConfigError::Invalid { field: "egresses[].endpoint".to_string(), reason: format!("invalid endpoint: {err}") })?;
             if u.host_str().is_none() || u.port().is_none() {
                 return Err(ConfigError::Invalid { field: "egresses[].endpoint".to_string(), reason: "endpoint must include host and port".to_string() });
             }
         }
+        let egress_ids: std::collections::HashSet<&str> = self.egresses.iter().map(|e| e.id.as_str()).collect();
         if let Some(def) = &self.policy.default_egress_binding_id {
             if def.trim().is_empty() {
                 return Err(ConfigError::Invalid { field: "policy.default_egress_binding_id".to_string(), reason: "must not be empty when provided".to_string() });
@@ -85,8 +133,61 @@ impl GatewayConfig {
                 return Err(ConfigError::Invalid { field: "policy.default_egress_binding_id".to_string(), reason: "must reference an enabled egress id".to_string() });
             }
         } else {
-            // no default means no routable path; fail closed
             return Err(ConfigError::Invalid { field: "policy.default_egress_binding_id".to_string(), reason: "must be set".to_string() });
+        }
+
+        if let Some(al) = &self.allowlist {
+            if al.rules.is_empty() {
+                return Err(ConfigError::Invalid { field: "allowlist.rules".to_string(), reason: "must not be empty".to_string() });
+            }
+            for r in &al.rules {
+                if r.pattern.trim().is_empty() {
+                    return Err(ConfigError::Invalid { field: "allowlist.rules[].pattern".to_string(), reason: "must not be empty".to_string() });
+                }
+            }
+        }
+
+        if let Some(fo) = &self.failover {
+            if fo.candidates_by_primary.is_empty() {
+                return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: "must not be empty".to_string() });
+            }
+            for (primary, candidates) in &fo.candidates_by_primary {
+                if primary.trim().is_empty() || !egress_ids.contains(primary.as_str()) {
+                    return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: format!("unknown primary egress id `{primary}`") });
+                }
+                if candidates.is_empty() {
+                    return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: "candidate list must not be empty".to_string() });
+                }
+                for c in candidates {
+                    if c.trim().is_empty() || !egress_ids.contains(c.as_str()) {
+                        return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: format!("unknown candidate egress id `{c}`") });
+                    }
+                }
+            }
+        }
+
+        if let Some(sel) = &self.candidate_selector {
+            match sel.as_str() {
+                "rotation" | "load_balance" => {}
+                _ => return Err(ConfigError::Invalid { field: "candidate_selector".to_string(), reason: "must be `rotation` or `load_balance`".to_string() }),
+            }
+        }
+
+        if let Some(gf) = &self.geo_filter {
+            if gf.rule.country_code.trim().is_empty() {
+                return Err(ConfigError::Invalid { field: "geo_filter.rule.country_code".to_string(), reason: "must not be empty".to_string() });
+            }
+            if gf.nodes.is_empty() {
+                return Err(ConfigError::Invalid { field: "geo_filter.nodes".to_string(), reason: "must not be empty".to_string() });
+            }
+            for n in &gf.nodes {
+                if n.id.trim().is_empty() || !egress_ids.contains(n.id.as_str()) {
+                    return Err(ConfigError::Invalid { field: "geo_filter.nodes[].id".to_string(), reason: format!("unknown egress id `{}`", n.id) });
+                }
+                if n.country_code.trim().is_empty() {
+                    return Err(ConfigError::Invalid { field: "geo_filter.nodes[].country_code".to_string(), reason: "must not be empty".to_string() });
+                }
+            }
         }
         Ok(())
     }
@@ -109,7 +210,31 @@ impl GatewayConfig {
             rules: vec![],
             default_egress_binding_id: self.policy.default_egress_binding_id.clone(),
         };
-        let cfg = RoutedGatewayEntryConfig::new(self.listen_addr.clone(), policy, egresses);
+        let mut cfg = RoutedGatewayEntryConfig::new(self.listen_addr.clone(), policy, egresses);
+
+        cfg.allowlist = self.allowlist.as_ref().map(|al| TargetAllowlist {
+            rules: al.rules.iter().map(|r| AllowlistRule { pattern: r.pattern.clone() }).collect(),
+        });
+
+        cfg.failover = self.failover.as_ref().map(|fo| {
+            let mut m = fo.candidates_by_primary.clone();
+            // keep as-is
+            let mut out = crate::model::FailoverConfig::new(m.drain().collect());
+            out.try_unknown = fo.try_unknown;
+            out
+        });
+
+        cfg.candidate_selector = match self.candidate_selector.as_deref() {
+            Some("rotation") => Some(Arc::new(RotationCandidateSelector::new(Arc::new(egress_rotation::RoundRobinRotation::new())))),
+            Some("load_balance") => Some(Arc::new(LoadBalanceCandidateSelector::new(Arc::new(egress_load_balance::RoundRobinBalancer::new())))),
+            _ => None,
+        };
+
+        cfg.geo_filter = self.geo_filter.as_ref().map(|gf| GeoFilterConfig {
+            rule: GeoRule { country_code: gf.rule.country_code.clone(), region: gf.rule.region.clone() },
+            nodes: gf.nodes.iter().map(|n| GeoNode { id: n.id.clone(), country_code: n.country_code.clone(), region: n.region.clone() }).collect(),
+        });
+
         Ok((cfg, connectors))
     }
 }

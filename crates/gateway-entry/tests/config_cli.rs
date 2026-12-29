@@ -177,3 +177,239 @@ default_egress_binding_id = "egress-1"
 
     entry.stop().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn config_allowlist_allows_match_and_rejects_miss() {
+    let target = MockHttpTarget::start("ok-allow");
+    let toml = format!(r#"
+listen_addr = "127.0.0.1:0"
+
+[[egresses]]
+id = "egress-1"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+enabled = true
+
+[policy]
+default_egress_binding_id = "egress-1"
+
+[allowlist]
+rules = [{{ pattern = "allowed.example.com" }}]
+"#);
+    let path = write_temp("allow", &toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    let (routed, _) = cfg.into_runtime().unwrap();
+    let egress = FakeEgress::ok_to("egress-1", target.addr());
+    let calls = egress.calls.clone();
+    let mut entry = GatewayEntry::new(routed, HashMap::from([("egress-1".to_string(), egress)])).unwrap();
+    entry.start().await.unwrap();
+
+    let ok = send_http_proxy_get(&entry.status().listen_addr, "allowed.example.com", "/");
+    assert!(ok.contains("200 OK"));
+    let blocked = send_http_proxy_get(&entry.status().listen_addr, "blocked.example.com", "/");
+    assert!(blocked.contains("403"));
+    assert_eq!(calls.lock().unwrap().len(), 1);
+
+    entry.stop().await.unwrap();
+}
+
+#[test]
+fn config_allowlist_invalid_empty_rules_rejected() {
+    let toml = r#"
+listen_addr = "127.0.0.1:0"
+
+[[egresses]]
+id = "egress-1"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+
+[policy]
+default_egress_binding_id = "egress-1"
+
+[allowlist]
+rules = []
+"#;
+    let path = write_temp("allowbad", toml);
+    let err = GatewayConfig::load(&path).unwrap_err();
+    match err { ConfigError::Invalid { field, .. } => assert!(field.contains("allowlist")), other => panic!("{other:?}") }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn config_failover_and_rotation_selects_by_rotation() {
+    let target = MockHttpTarget::start("ok-rr");
+    let toml = r#"
+listen_addr = "127.0.0.1:0"
+candidate_selector = "rotation"
+
+[[egresses]]
+id = "primary"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+enabled = true
+
+[[egresses]]
+id = "secondary"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3129"
+enabled = true
+
+[policy]
+default_egress_binding_id = "primary"
+
+[failover]
+try_unknown = true
+
+[failover.candidates_by_primary]
+primary = ["secondary"]
+"#;
+    let path = write_temp("rr", toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    let (routed, _) = cfg.into_runtime().unwrap();
+    let primary = FakeEgress::ok_to("primary", target.addr());
+    let secondary = FakeEgress::ok_to("secondary", target.addr());
+    let p_calls = primary.calls.clone();
+    let s_calls = secondary.calls.clone();
+    let mut entry = GatewayEntry::new(routed, HashMap::from([("primary".to_string(), primary), ("secondary".to_string(), secondary)])).unwrap();
+    entry.start().await.unwrap();
+
+    let out1 = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
+    let out2 = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
+    assert!(out1.contains("200 OK"));
+    assert!(out2.contains("200 OK"));
+    assert_eq!(p_calls.lock().unwrap().len(), 1);
+    assert_eq!(s_calls.lock().unwrap().len(), 1);
+
+    entry.stop().await.unwrap();
+}
+
+#[test]
+fn config_rejects_unknown_candidate_selector() {
+    let toml = r#"
+listen_addr = "127.0.0.1:0"
+candidate_selector = "random"
+
+[[egresses]]
+id = "egress-1"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+
+[policy]
+default_egress_binding_id = "egress-1"
+"#;
+    let path = write_temp("badsel", toml);
+    let err = GatewayConfig::load(&path).unwrap_err();
+    match err { ConfigError::Invalid { field, .. } => assert_eq!(field, "candidate_selector"), other => panic!("{other:?}") }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn config_geo_filter_allows_match_and_rejects_no_match() {
+    let target = MockHttpTarget::start("ok-geo");
+    let toml = r#"
+listen_addr = "127.0.0.1:0"
+
+[[egresses]]
+id = "us-egress"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+enabled = true
+
+[[egresses]]
+id = "jp-egress"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3129"
+enabled = true
+
+[policy]
+default_egress_binding_id = "us-egress"
+
+[failover.candidates_by_primary]
+us-egress = ["jp-egress"]
+
+[geo_filter.rule]
+country_code = "US"
+
+[[geo_filter.nodes]]
+id = "us-egress"
+country_code = "US"
+
+[[geo_filter.nodes]]
+id = "jp-egress"
+country_code = "JP"
+"#;
+    let path = write_temp("geo", toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    let (routed, _) = cfg.into_runtime().unwrap();
+    let us = FakeEgress::ok_to("us-egress", target.addr());
+    let jp = FakeEgress::ok_to("jp-egress", target.addr());
+    let us_calls = us.calls.clone();
+    let jp_calls = jp.calls.clone();
+    let mut entry = GatewayEntry::new(routed, HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)])).unwrap();
+    entry.start().await.unwrap();
+
+    let out = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
+    assert!(out.contains("200 OK"));
+    assert_eq!(us_calls.lock().unwrap().len(), 1);
+    assert!(jp_calls.lock().unwrap().is_empty());
+    entry.stop().await.unwrap();
+}
+
+#[test]
+fn config_geo_filter_rejects_unknown_node_id() {
+    let toml = r#"
+listen_addr = "127.0.0.1:0"
+
+[[egresses]]
+id = "us-egress"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+
+[policy]
+default_egress_binding_id = "us-egress"
+
+[geo_filter.rule]
+country_code = "US"
+
+[[geo_filter.nodes]]
+id = "missing"
+country_code = "US"
+"#;
+    let path = write_temp("geobad", toml);
+    let err = GatewayConfig::load(&path).unwrap_err();
+    match err { ConfigError::Invalid { field, .. } => assert!(field.contains("geo_filter.nodes")), other => panic!("{other:?}") }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn config_geo_filter_no_match_fails_closed() {
+    let target = MockHttpTarget::start("should-not-pass");
+    let toml = r#"
+listen_addr = "127.0.0.1:0"
+
+[[egresses]]
+id = "us-egress"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+enabled = true
+
+[policy]
+default_egress_binding_id = "us-egress"
+
+[geo_filter.rule]
+country_code = "DE"
+
+[[geo_filter.nodes]]
+id = "us-egress"
+country_code = "US"
+"#;
+    let path = write_temp("geonomatch", toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    let (routed, _) = cfg.into_runtime().unwrap();
+    let us = FakeEgress::ok_to("us-egress", target.addr());
+    let us_calls = us.calls.clone();
+    let mut entry = GatewayEntry::new(routed, HashMap::from([("us-egress".to_string(), us)])).unwrap();
+    entry.start().await.unwrap();
+
+    let out = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
+    assert!(out.contains("502"));
+    assert!(us_calls.lock().unwrap().is_empty());
+    entry.stop().await.unwrap();
+}
