@@ -37,6 +37,10 @@ pub trait HealthView: Send + Sync {
     fn health_status(&self, egress_id: &str) -> EgressHealthState;
 }
 
+pub trait CandidateSelector: Send + Sync {
+    fn select(&self, primary: &str, candidates: &[String]) -> Vec<String>;
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FailoverConfig {
     pub candidates_by_primary: std::collections::HashMap<String, Vec<String>>,
@@ -64,6 +68,7 @@ pub struct RoutedGatewayEntryConfig {
     pub allowlist: Option<domain_egress_policy::TargetAllowlist>,
     pub failover: Option<FailoverConfig>,
     pub health_view: Option<std::sync::Arc<dyn HealthView>>,
+    pub candidate_selector: Option<std::sync::Arc<dyn CandidateSelector>>,
 }
 
 impl std::fmt::Debug for RoutedGatewayEntryConfig {
@@ -76,6 +81,7 @@ impl std::fmt::Debug for RoutedGatewayEntryConfig {
             .field("allowlist", &self.allowlist)
             .field("failover", &self.failover)
             .field("health_view", &self.health_view.as_ref().map(|_| "<HealthView>"))
+            .field("candidate_selector", &self.candidate_selector.as_ref().map(|_| "<CandidateSelector>"))
             .finish()
     }
 }
@@ -94,6 +100,7 @@ impl RoutedGatewayEntryConfig {
             allowlist: None,
             failover: None,
             health_view: None,
+            candidate_selector: None,
         }
     }
 

@@ -88,6 +88,7 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
         let allowlist = self.config.allowlist.clone();
         let failover = self.config.failover.clone();
         let health_view = self.config.health_view.clone();
+        let candidate_selector = self.config.candidate_selector.clone();
         let audit = self.audit.clone();
         let status = self.status.clone();
         let limit = Arc::new(Semaphore::new(self.config.max_connections));
@@ -117,10 +118,11 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
                                 let allowlist = allowlist.clone();
                                 let failover = failover.clone();
                                 let health_view = health_view.clone();
+                                let candidate_selector = candidate_selector.clone();
                                 let audit = audit.clone();
                                 tokio::spawn(async move {
                                     let _permit = permit;
-                                    let _ = crate::proxy::handle_connection(stream, connectors, policy, allowlist, failover, health_view, audit).await;
+                                    let _ = crate::proxy::handle_connection(stream, connectors, policy, allowlist, failover, health_view, candidate_selector, audit).await;
                                 });
                             }
                             Err(_) => {

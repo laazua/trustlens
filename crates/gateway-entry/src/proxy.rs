@@ -13,6 +13,7 @@ pub async fn handle_connection<C: EgressConnector + 'static>(
     allowlist: Option<domain_egress_policy::TargetAllowlist>,
     failover: Option<crate::model::FailoverConfig>,
     health_view: Option<Arc<dyn crate::model::HealthView>>,
+    candidate_selector: Option<Arc<dyn crate::model::CandidateSelector>>,
     audit: Arc<dyn crate::audit::AuditSink>,
 ) -> Result<(), ()> {
     let mut buf = Vec::with_capacity(4096);
@@ -45,9 +46,9 @@ pub async fn handle_connection<C: EgressConnector + 'static>(
     let version = parts.next().unwrap_or("HTTP/1.1");
 
     if method.eq_ignore_ascii_case("CONNECT") {
-        return handle_connect(stream, uri, connectors, policy, allowlist, failover, health_view, audit).await;
+        return handle_connect(stream, uri, connectors, policy, allowlist, failover, health_view, candidate_selector, audit).await;
     }
-    handle_http(stream, buf, header_end, method, uri, version, &head, connectors, policy, allowlist, failover, health_view, audit).await
+    handle_http(stream, buf, header_end, method, uri, version, &head, connectors, policy, allowlist, failover, health_view, candidate_selector, audit).await
 }
 
 async fn handle_connect<C: EgressConnector + 'static>(
@@ -58,6 +59,7 @@ async fn handle_connect<C: EgressConnector + 'static>(
     allowlist: Option<domain_egress_policy::TargetAllowlist>,
     failover: Option<crate::model::FailoverConfig>,
     health_view: Option<Arc<dyn crate::model::HealthView>>,
+    candidate_selector: Option<Arc<dyn crate::model::CandidateSelector>>,
     audit: Arc<dyn crate::audit::AuditSink>,
 ) -> Result<(), ()> {
     let target = match TargetAddr::from_host_port(uri) {
@@ -85,7 +87,7 @@ async fn handle_connect<C: EgressConnector + 'static>(
         }
     };
 
-    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref()).await {
+    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref()).await {
         Ok(v) => v,
         Err(msg) => {
             audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Failed, msg.clone(), Some(primary)));
@@ -116,6 +118,7 @@ async fn handle_http<C: EgressConnector + 'static>(
     allowlist: Option<domain_egress_policy::TargetAllowlist>,
     failover: Option<crate::model::FailoverConfig>,
     health_view: Option<Arc<dyn crate::model::HealthView>>,
+    candidate_selector: Option<Arc<dyn crate::model::CandidateSelector>>,
     audit: Arc<dyn crate::audit::AuditSink>,
 ) -> Result<(), ()> {
     let (target, path) = match parse_absolute_uri(uri) {
@@ -143,7 +146,7 @@ async fn handle_http<C: EgressConnector + 'static>(
         }
     };
 
-    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref()).await {
+    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref()).await {
         Ok(v) => v,
         Err(msg) => {
             audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Failed, msg.clone(), Some(primary)));
@@ -278,8 +281,12 @@ async fn connect_with_failover<C: EgressConnector + 'static>(
     connectors: &HashMap<String, Arc<C>>,
     failover: Option<&crate::model::FailoverConfig>,
     health_view: Option<&dyn crate::model::HealthView>,
+    candidate_selector: Option<&dyn crate::model::CandidateSelector>,
 ) -> Result<(String, crate::egress::BoxedTunnel, bool), String> {
-    let candidates = build_candidates(primary, failover, health_view);
+    let mut candidates = build_candidates(primary, failover, health_view);
+    if let Some(sel) = candidate_selector {
+        candidates = sel.select(primary, &candidates);
+    }
     if candidates.is_empty() {
         return Err("no available egress".to_string());
     }
