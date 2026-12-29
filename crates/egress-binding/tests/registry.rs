@@ -6,6 +6,8 @@ fn sample(id: &str, ip: &str) -> NodeRecord {
         endpoint: "http://proxy.example.com:8080".to_string(),
         egress_ip: ip.to_string(),
         status: NodeStatus::Enabled,
+        country_code: None,
+        region: None,
     }
 }
 
@@ -65,4 +67,22 @@ fn updates_status_and_reports_missing_node() {
 
     let err = reg.get("missing").unwrap_err();
     assert_eq!(err, NodeRegistryError::NotFound { id: "missing".to_string() });
+}
+
+
+#[test]
+fn stores_optional_geo_metadata() {
+    let mut reg = EgressNodeRegistry::new();
+    let mut rec = sample("node-geo", "203.0.113.10");
+    rec.country_code = Some("US".to_string());
+    rec.region = Some("ca".to_string());
+    reg.register(rec).unwrap();
+    let got = reg.get("node-geo").unwrap();
+    assert_eq!(got.country_code.as_deref(), Some("US"));
+    assert_eq!(got.region.as_deref(), Some("ca"));
+
+    let mut bad = sample("node-bad", "203.0.113.11");
+    bad.country_code = Some("USA".to_string());
+    let err = reg.register(bad).unwrap_err();
+    assert!(matches!(err, NodeRegistryError::InvalidField { ref field, .. } if field == "country_code"));
 }

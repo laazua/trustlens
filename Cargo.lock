@@ -212,6 +212,7 @@ version = "0.1.0"
 dependencies = [
  "domain-egress-policy",
  "egress-binding",
+ "egress-geo-policy",
  "thiserror",
  "tokio",
  "url",

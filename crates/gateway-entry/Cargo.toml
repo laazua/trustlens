@@ -9,6 +9,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros",
 url = "2"
 egress-binding = { path = "../egress-binding" }
 domain-egress-policy = { path = "../domain-egress-policy" }
+egress-geo-policy = { path = "../egress-geo-policy" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }

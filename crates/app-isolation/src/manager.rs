@@ -97,6 +97,7 @@ fn to_routed(ch: &ApplicationIsolationChannelConfig) -> RoutedGatewayEntryConfig
         failover: None,
         health_view: None,
         candidate_selector: None,
+        geo_filter: None,
     }
 }
 

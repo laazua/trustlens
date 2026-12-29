@@ -14,6 +14,7 @@ pub async fn handle_connection<C: EgressConnector + 'static>(
     failover: Option<crate::model::FailoverConfig>,
     health_view: Option<Arc<dyn crate::model::HealthView>>,
     candidate_selector: Option<Arc<dyn crate::model::CandidateSelector>>,
+    geo_filter: Option<crate::model::GeoFilterConfig>,
     audit: Arc<dyn crate::audit::AuditSink>,
 ) -> Result<(), ()> {
     let mut buf = Vec::with_capacity(4096);
@@ -46,9 +47,9 @@ pub async fn handle_connection<C: EgressConnector + 'static>(
     let version = parts.next().unwrap_or("HTTP/1.1");
 
     if method.eq_ignore_ascii_case("CONNECT") {
-        return handle_connect(stream, uri, connectors, policy, allowlist, failover, health_view, candidate_selector, audit).await;
+        return handle_connect(stream, uri, connectors, policy, allowlist, failover, health_view, candidate_selector, geo_filter, audit).await;
     }
-    handle_http(stream, buf, header_end, method, uri, version, &head, connectors, policy, allowlist, failover, health_view, candidate_selector, audit).await
+    handle_http(stream, buf, header_end, method, uri, version, &head, connectors, policy, allowlist, failover, health_view, candidate_selector, geo_filter, audit).await
 }
 
 async fn handle_connect<C: EgressConnector + 'static>(
@@ -60,6 +61,7 @@ async fn handle_connect<C: EgressConnector + 'static>(
     failover: Option<crate::model::FailoverConfig>,
     health_view: Option<Arc<dyn crate::model::HealthView>>,
     candidate_selector: Option<Arc<dyn crate::model::CandidateSelector>>,
+    geo_filter: Option<crate::model::GeoFilterConfig>,
     audit: Arc<dyn crate::audit::AuditSink>,
 ) -> Result<(), ()> {
     let target = match TargetAddr::from_host_port(uri) {
@@ -87,7 +89,7 @@ async fn handle_connect<C: EgressConnector + 'static>(
         }
     };
 
-    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref()).await {
+    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref(), geo_filter.as_ref()).await {
         Ok(v) => v,
         Err(msg) => {
             audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Failed, msg.clone(), Some(primary)));
@@ -119,6 +121,7 @@ async fn handle_http<C: EgressConnector + 'static>(
     failover: Option<crate::model::FailoverConfig>,
     health_view: Option<Arc<dyn crate::model::HealthView>>,
     candidate_selector: Option<Arc<dyn crate::model::CandidateSelector>>,
+    geo_filter: Option<crate::model::GeoFilterConfig>,
     audit: Arc<dyn crate::audit::AuditSink>,
 ) -> Result<(), ()> {
     let (target, path) = match parse_absolute_uri(uri) {
@@ -146,7 +149,7 @@ async fn handle_http<C: EgressConnector + 'static>(
         }
     };
 
-    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref()).await {
+    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref(), geo_filter.as_ref()).await {
         Ok(v) => v,
         Err(msg) => {
             audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Failed, msg.clone(), Some(primary)));
@@ -241,6 +244,19 @@ fn resolve_primary(
     Ok(resolution.egress_binding_id)
 }
 
+fn apply_geo_filter(
+    cfg: &crate::model::GeoFilterConfig,
+    candidates: &[String],
+) -> Result<Vec<String>, ()> {
+    use egress_geo_policy::GeoSelector;
+    let selector = egress_geo_policy::DefaultGeoSelector;
+    let selection = selector.select(&cfg.nodes, &cfg.rule).map_err(|_| ())?;
+    let allowed: std::collections::HashSet<&str> = selection.matched_node_ids.iter().map(|s| s.as_str()).collect();
+    let filtered: Vec<String> = candidates.iter().filter(|id| allowed.contains(id.as_str())).cloned().collect();
+    if filtered.is_empty() { return Err(()); }
+    Ok(filtered)
+}
+
 fn build_candidates(
     primary: &str,
     failover: Option<&crate::model::FailoverConfig>,
@@ -282,8 +298,12 @@ async fn connect_with_failover<C: EgressConnector + 'static>(
     failover: Option<&crate::model::FailoverConfig>,
     health_view: Option<&dyn crate::model::HealthView>,
     candidate_selector: Option<&dyn crate::model::CandidateSelector>,
+    geo_filter: Option<&crate::model::GeoFilterConfig>,
 ) -> Result<(String, crate::egress::BoxedTunnel, bool), String> {
     let mut candidates = build_candidates(primary, failover, health_view);
+    if let Some(gf) = geo_filter {
+        candidates = apply_geo_filter(gf, &candidates).map_err(|_| "no available egress".to_string())?;
+    }
     if let Some(sel) = candidate_selector {
         candidates = sel.select(primary, &candidates);
     }

@@ -42,6 +42,12 @@ pub trait CandidateSelector: Send + Sync {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeoFilterConfig {
+    pub rule: egress_geo_policy::GeoRule,
+    pub nodes: Vec<egress_geo_policy::GeoNode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FailoverConfig {
     pub candidates_by_primary: std::collections::HashMap<String, Vec<String>>,
     pub try_unknown: bool,
@@ -69,6 +75,7 @@ pub struct RoutedGatewayEntryConfig {
     pub failover: Option<FailoverConfig>,
     pub health_view: Option<std::sync::Arc<dyn HealthView>>,
     pub candidate_selector: Option<std::sync::Arc<dyn CandidateSelector>>,
+    pub geo_filter: Option<GeoFilterConfig>,
 }
 
 impl std::fmt::Debug for RoutedGatewayEntryConfig {
@@ -82,6 +89,7 @@ impl std::fmt::Debug for RoutedGatewayEntryConfig {
             .field("failover", &self.failover)
             .field("health_view", &self.health_view.as_ref().map(|_| "<HealthView>"))
             .field("candidate_selector", &self.candidate_selector.as_ref().map(|_| "<CandidateSelector>"))
+            .field("geo_filter", &self.geo_filter)
             .finish()
     }
 }
@@ -101,6 +109,7 @@ impl RoutedGatewayEntryConfig {
             failover: None,
             health_view: None,
             candidate_selector: None,
+            geo_filter: None,
         }
     }
 

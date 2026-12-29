@@ -8,7 +8,7 @@ pub mod validate;
 pub use egress::{BoxedTunnel, EgressConnector};
 pub use entry::GatewayEntry;
 pub use model::{
-    CandidateSelector, EgressBinding, EgressHealthState, EgressKind, EntryError, EntryState, FailoverConfig,
+    CandidateSelector, EgressBinding, EgressHealthState, EgressKind, EntryError, EntryState, FailoverConfig, GeoFilterConfig,
     ForwardingError, GatewayEntryConfig, GatewayEntryStatus, HealthView, RoutedGatewayEntryConfig,
     TargetAddr,
 };

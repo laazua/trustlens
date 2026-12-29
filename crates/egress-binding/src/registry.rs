@@ -15,6 +15,8 @@ pub struct NodeRecord {
     pub endpoint: String,
     pub egress_ip: String,
     pub status: NodeStatus,
+    pub country_code: Option<String>,
+    pub region: Option<String>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -70,6 +72,17 @@ fn validate_record(record: &NodeRecord) -> Result<(), NodeRegistryError> {
         .egress_ip
         .parse::<IpAddr>()
         .map_err(|e| invalid("egress_ip", &format!("invalid IP address: {e}")))?;
+    if let Some(cc) = &record.country_code {
+        let t = cc.trim();
+        if t.len() != 2 || !t.chars().all(|c| c.is_ascii_alphabetic()) {
+            return Err(invalid("country_code", "must be a 2-letter country code"));
+        }
+    }
+    if let Some(r) = &record.region {
+        if r.trim().is_empty() {
+            return Err(invalid("region", "must not be empty when provided"));
+        }
+    }
     Ok(())
 }
 
