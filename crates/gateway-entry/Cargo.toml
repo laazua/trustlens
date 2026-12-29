@@ -10,6 +10,8 @@ url = "2"
 egress-binding = { path = "../egress-binding" }
 domain-egress-policy = { path = "../domain-egress-policy" }
 egress-geo-policy = { path = "../egress-geo-policy" }
+egress-rotation = { path = "../egress-rotation" }
+egress-load-balance = { path = "../egress-load-balance" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }

@@ -213,6 +213,8 @@ dependencies = [
  "domain-egress-policy",
  "egress-binding",
  "egress-geo-policy",
+ "egress-load-balance",
+ "egress-rotation",
  "thiserror",
  "tokio",
  "url",
