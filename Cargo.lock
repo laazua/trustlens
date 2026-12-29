@@ -124,6 +124,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "egress-geo-policy"
+version = "0.1.0"
+
+[[package]]
 name = "egress-health"
 version = "0.1.0"
 dependencies = [
