@@ -8,6 +8,6 @@
 /tmp/
 
 config.toml
-.specify/
-specs/
-.opencode/
+/.specify/
+/specs/
+/.opencode/
