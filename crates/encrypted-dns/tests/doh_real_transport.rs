@@ -96,3 +96,64 @@ fn doh_real_transport_identity_mismatch_fails_closed() {
     ));
     server.stop();
 }
+
+#[test]
+fn doh_real_transport_connection_failure_fails_closed() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    drop(listener);
+    let transport = RealEncryptedDnsTransport::new().unwrap();
+    let err = transport
+        .exchange(&DnsExchangeRequest {
+            upstream: cfg_local(&addr.to_string(), "localhost"),
+            dns_message: dns_query(),
+        })
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        TransportError::TransportFailure | TransportError::Timeout
+    ));
+}
+
+#[test]
+fn doh_real_transport_timeout_fails_closed() {
+    let server = common::start_doh_server_with("localhost", |_req| {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        Some((200, dns_response()))
+    });
+    let mut upstream = cfg_local(&server.addr, &server.server_name);
+    upstream.timeout_ms = 100;
+    let transport =
+        RealEncryptedDnsTransport::with_roots(common::root_store(server.cert_der.clone()));
+    let err = transport
+        .exchange(&DnsExchangeRequest {
+            upstream,
+            dns_message: dns_query(),
+        })
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        TransportError::Timeout
+            | TransportError::TransportFailure
+            | TransportError::InvalidResponse
+    ));
+    server.stop();
+}
+
+#[test]
+fn doh_real_transport_empty_body_fails_closed() {
+    let server = common::start_doh_server_with("localhost", |_req| Some((200, vec![])));
+    let transport =
+        RealEncryptedDnsTransport::with_roots(common::root_store(server.cert_der.clone()));
+    let err = transport
+        .exchange(&DnsExchangeRequest {
+            upstream: cfg_local(&server.addr, &server.server_name),
+            dns_message: dns_query(),
+        })
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        TransportError::InvalidResponse | TransportError::TransportFailure
+    ));
+    server.stop();
+}

@@ -92,3 +92,40 @@ fn dot_real_transport_timeout_fails_closed() {
     ));
     server.stop();
 }
+
+#[test]
+fn dot_real_transport_connection_failure_fails_closed() {
+    // port not listening
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    drop(listener);
+    let transport = RealEncryptedDnsTransport::new().unwrap();
+    let err = transport
+        .exchange(&DnsExchangeRequest {
+            upstream: cfg(&addr.to_string(), "localhost"),
+            dns_message: dns_query(),
+        })
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        TransportError::TransportFailure | TransportError::Timeout
+    ));
+}
+
+#[test]
+fn dot_real_transport_invalid_empty_response_fails_closed() {
+    let server = common::start_dot_server_with("dns.test", |_req| Some(vec![])); // empty body
+    let transport =
+        RealEncryptedDnsTransport::with_roots(common::root_store(server.cert_der.clone()));
+    let err = transport
+        .exchange(&DnsExchangeRequest {
+            upstream: cfg(&server.addr, &server.server_name),
+            dns_message: dns_query(),
+        })
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        TransportError::InvalidResponse | TransportError::TransportFailure
+    ));
+    server.stop();
+}
