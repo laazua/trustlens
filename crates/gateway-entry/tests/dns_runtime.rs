@@ -303,3 +303,138 @@ async fn dns_runtime_bind_failure_cleans_started_health_tasks() {
     entry.stop().await.unwrap();
     drop(occupied);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dns_runtime_uses_real_transport_with_local_dot_upstream() {
+    use encrypted_dns::{DnsUpstreamKind, EncryptedDnsUpstreamConfig, RealEncryptedDnsTransport};
+    use rcgen::{CertifiedKey, generate_simple_self_signed};
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+    use rustls::{ServerConfig, ServerConnection, StreamOwned};
+    use std::io::{Read, Write};
+    use std::net::TcpListener as StdTcpListener;
+
+    let CertifiedKey { cert, key_pair } =
+        generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+    let cert_der = cert.der().clone();
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key_pair.serialize_der()));
+    let server_config = Arc::new(
+        ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der.clone()], key)
+            .unwrap(),
+    );
+    let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        if let Ok((stream, _)) = listener.accept() {
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut tls = StreamOwned::new(ServerConnection::new(server_config).unwrap(), stream);
+            let _ = tls.conn.complete_io(&mut tls.sock);
+            let mut len_buf = [0u8; 2];
+            if tls.read_exact(&mut len_buf).is_ok() {
+                let len = u16::from_be_bytes(len_buf) as usize;
+                let mut req = vec![0u8; len];
+                if tls.read_exact(&mut req).is_ok() {
+                    // build response from request id
+                    let id = u16::from_be_bytes([req[0], req[1]]);
+                    let mut resp = Vec::new();
+                    resp.extend_from_slice(&id.to_be_bytes());
+                    resp.extend_from_slice(&0x8180u16.to_be_bytes());
+                    resp.extend_from_slice(&1u16.to_be_bytes());
+                    resp.extend_from_slice(&1u16.to_be_bytes());
+                    resp.extend_from_slice(&0u16.to_be_bytes());
+                    resp.extend_from_slice(&0u16.to_be_bytes());
+                    resp.extend_from_slice(&req[12..]); // question
+                    resp.extend_from_slice(&[
+                        0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0, 0, 0, 60, 0, 4, 1, 2, 3, 4,
+                    ]);
+                    let mut out = Vec::new();
+                    out.extend_from_slice(&(resp.len() as u16).to_be_bytes());
+                    out.extend_from_slice(&resp);
+                    let _ = tls.write_all(&out);
+                    let _ = tls.flush();
+                }
+            }
+        }
+    });
+
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(cert_der).unwrap();
+    let transport = RealEncryptedDnsTransport::with_roots(roots);
+    let resolver = encrypted_dns::EncryptedDnsResolver::new(
+        EncryptedDnsUpstreamConfig {
+            kind: DnsUpstreamKind::Dot,
+            endpoint: addr.to_string(),
+            server_name: "localhost".to_string(),
+            timeout_ms: 1000,
+        },
+        Arc::new(transport),
+    )
+    .unwrap();
+    let matcher = dns_privacy::ProtectedDomainMatcher::new(&dns_privacy::DnsPrivacyConfig {
+        protected_domains: vec!["example.com".to_string()],
+    })
+    .unwrap();
+    let policy = Arc::new(domain_egress_policy::DomainEgressPolicy {
+        rules: vec![],
+        default_egress_binding_id: Some("egress-1".to_string()),
+    });
+    let bindings = Arc::new(egress_binding::EgressBindingsConfig {
+        bindings: vec![egress_binding::EgressBinding {
+            id: "egress-1".to_string(),
+            kind: egress_binding::EgressKind::HttpProxy,
+            endpoint: "http://127.0.0.1:3128".to_string(),
+            enabled: true,
+        }],
+    });
+    let service = Arc::new(dns_privacy::DnsPrivacyService::new(
+        matcher,
+        policy,
+        bindings,
+        Arc::new(resolver),
+    ));
+
+    let mut cfg = RoutedGatewayEntryConfig::new(
+        "127.0.0.1:0",
+        domain_egress_policy::DomainEgressPolicy {
+            rules: vec![],
+            default_egress_binding_id: Some("egress-1".to_string()),
+        },
+        vec![gateway_entry::EgressBinding::http_proxy(
+            "egress-1",
+            "http://127.0.0.1:1",
+        )],
+    );
+    let port = {
+        let s = StdUdp::bind("127.0.0.1:0").unwrap();
+        let p = s.local_addr().unwrap().port();
+        drop(s);
+        p
+    };
+    cfg.dns_runtime = Some(DnsRuntimeSettings {
+        listen_addr: format!("127.0.0.1:{port}"),
+        handler: service,
+    });
+
+    let connectors = std::collections::HashMap::from([(
+        "egress-1".to_string(),
+        common::FakeEgress::ok_to("egress-1", "127.0.0.1:9".to_string()),
+    )]);
+    let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
+    entry.start().await.unwrap();
+
+    let sock = StdUdp::bind("127.0.0.1:0").unwrap();
+    sock.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    sock.send_to(
+        &build_query(0x2222, "example.com", 1),
+        format!("127.0.0.1:{port}"),
+    )
+    .unwrap();
+    let mut buf = [0u8; 1500];
+    let (n, _) = sock.recv_from(&mut buf).unwrap();
+    let (flags, _an, ips) = parse_answers(&buf[..n]);
+    assert_eq!(flags & 0x000F, 0);
+    assert_eq!(ips, vec!["1.2.3.4".parse::<IpAddr>().unwrap()]);
+
+    entry.stop().await.unwrap();
+}

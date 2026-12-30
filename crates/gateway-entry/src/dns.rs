@@ -200,7 +200,15 @@ pub async fn serve_udp_bound(
             recv = socket.recv_from(&mut buf) => {
                 let Ok((n, peer)) = recv else { break; };
                 let packet = buf[..n].to_vec();
-                let resp = handle_packet(&handler, &packet);
+                let id = if packet.len() >= 2 { u16::from_be_bytes([packet[0], packet[1]]) } else { 0 };
+                let handler = handler.clone();
+                let resp = tokio::task::spawn_blocking(move || handle_packet(&handler, &packet))
+                    .await
+                    .unwrap_or_else(|_| {
+                        let mut out = Vec::with_capacity(12);
+                        push_header(&mut out, id, 2, 0, 0); // SERVFAIL
+                        out
+                    });
                 let _ = socket.send_to(&resp, peer).await;
             }
         }

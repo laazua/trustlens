@@ -10,5 +10,5 @@ pub use message::{build_query, parse_addresses};
 pub use resolver::EncryptedDnsResolver;
 pub use transport::{
     DnsExchangeRequest, DnsExchangeResponse, EncryptedDnsTransport, FailClosedTransport,
-    encode_dot_frame,
+    RealEncryptedDnsTransport, encode_dot_frame,
 };

@@ -519,18 +519,21 @@ impl GatewayConfig {
                     })
                     .collect(),
             };
-            let resolver = encrypted_dns::EncryptedDnsResolver::new(
-                enc,
-                Arc::new(encrypted_dns::FailClosedTransport),
-            )
-            .map_err(|e| match e {
-                encrypted_dns::EncryptedDnsError::InvalidConfig { field, reason } => {
-                    ConfigError::Invalid {
-                        field: format!("encrypted_dns.{field}"),
-                        reason,
-                    }
+            let transport = encrypted_dns::RealEncryptedDnsTransport::new().map_err(|_| {
+                ConfigError::Invalid {
+                    field: "encrypted_dns".to_string(),
+                    reason: "failed to initialize tls transport".to_string(),
                 }
             })?;
+            let resolver = encrypted_dns::EncryptedDnsResolver::new(enc, Arc::new(transport))
+                .map_err(|e| match e {
+                    encrypted_dns::EncryptedDnsError::InvalidConfig { field, reason } => {
+                        ConfigError::Invalid {
+                            field: format!("encrypted_dns.{field}"),
+                            reason,
+                        }
+                    }
+                })?;
             let service = dns_privacy::DnsPrivacyService::new(
                 matcher,
                 Arc::new(policy_for_dns),
