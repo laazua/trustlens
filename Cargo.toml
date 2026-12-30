@@ -15,4 +15,5 @@ members = [
   "crates/dns-leak-detection",
   "crates/dns-pollution-detection",
   "crates/dns-policy",
+  "crates/dns-log-control",
 ]
