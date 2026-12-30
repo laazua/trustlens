@@ -117,6 +117,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dns-policy"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "dns-pollution-detection"
 version = "0.1.0"
 dependencies = [
