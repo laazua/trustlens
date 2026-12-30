@@ -36,7 +36,10 @@ fn selects_ordered_candidates_for_matching_rule() {
 
 #[test]
 fn no_match_fails_closed() {
-    let p = DomainEgressPolicy { rules: vec![], default_egress_binding_id: None };
+    let p = DomainEgressPolicy {
+        rules: vec![],
+        default_egress_binding_id: None,
+    };
     let err = p.select(&SelectionRequest::new("example.com")).unwrap_err();
     assert!(matches!(err, DomainResolutionError::NoMatch { .. }));
 }
@@ -56,5 +59,8 @@ impl EgressSelector for FixedSelector {
 fn custom_selector_can_replace_default() {
     let s = FixedSelector;
     let res = s.select(&SelectionRequest::new("any.example")).unwrap();
-    assert_eq!(res.candidates, vec!["egress-x".to_string(), "egress-y".to_string()]);
+    assert_eq!(
+        res.candidates,
+        vec!["egress-x".to_string(), "egress-y".to_string()]
+    );
 }

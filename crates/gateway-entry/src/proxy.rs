@@ -47,9 +47,38 @@ pub async fn handle_connection<C: EgressConnector + 'static>(
     let version = parts.next().unwrap_or("HTTP/1.1");
 
     if method.eq_ignore_ascii_case("CONNECT") {
-        return handle_connect(stream, uri, connectors, policy, allowlist, failover, health_view, candidate_selector, geo_filter, audit).await;
+        return handle_connect(
+            stream,
+            uri,
+            connectors,
+            policy,
+            allowlist,
+            failover,
+            health_view,
+            candidate_selector,
+            geo_filter,
+            audit,
+        )
+        .await;
     }
-    handle_http(stream, buf, header_end, method, uri, version, &head, connectors, policy, allowlist, failover, health_view, candidate_selector, geo_filter, audit).await
+    handle_http(
+        stream,
+        buf,
+        header_end,
+        method,
+        uri,
+        version,
+        &head,
+        connectors,
+        policy,
+        allowlist,
+        failover,
+        health_view,
+        candidate_selector,
+        geo_filter,
+        audit,
+    )
+    .await
 }
 
 async fn handle_connect<C: EgressConnector + 'static>(
@@ -75,7 +104,12 @@ async fn handle_connect<C: EgressConnector + 'static>(
     };
 
     if let Some((status, msg)) = check_allowlist(&target.host, allowlist.as_ref()) {
-        audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Denied, msg.clone(), None));
+        audit.record(crate::audit::EgressAuditRecord::new(
+            target.host.clone(),
+            crate::audit::AuditOutcome::Denied,
+            msg.clone(),
+            None,
+        ));
         write_error(&mut client, status, &msg).await;
         return Err(());
     }
@@ -83,22 +117,51 @@ async fn handle_connect<C: EgressConnector + 'static>(
     let primary = match resolve_primary(&target.host, &policy) {
         Ok(v) => v,
         Err((status, msg)) => {
-            audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Denied, msg.clone(), None));
+            audit.record(crate::audit::EgressAuditRecord::new(
+                target.host.clone(),
+                crate::audit::AuditOutcome::Denied,
+                msg.clone(),
+                None,
+            ));
             write_error(&mut client, status, &msg).await;
             return Err(());
         }
     };
 
-    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref(), geo_filter.as_ref()).await {
+    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(
+        &primary,
+        &target,
+        &connectors,
+        failover.as_ref(),
+        health_view.as_deref(),
+        candidate_selector.as_deref(),
+        geo_filter.as_ref(),
+    )
+    .await
+    {
         Ok(v) => v,
         Err(msg) => {
-            audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Failed, msg.clone(), Some(primary)));
+            audit.record(crate::audit::EgressAuditRecord::new(
+                target.host.clone(),
+                crate::audit::AuditOutcome::Failed,
+                msg.clone(),
+                Some(primary),
+            ));
             write_error(&mut client, 502, &msg).await;
             return Err(());
         }
     };
-    let reason = if failover_used { "forwarded via failover".to_string() } else { "forwarded".to_string() };
-    audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Allowed, reason, Some(egress_id)));
+    let reason = if failover_used {
+        "forwarded via failover".to_string()
+    } else {
+        "forwarded".to_string()
+    };
+    audit.record(crate::audit::EgressAuditRecord::new(
+        target.host.clone(),
+        crate::audit::AuditOutcome::Allowed,
+        reason,
+        Some(egress_id),
+    ));
     client
         .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
         .await
@@ -135,7 +198,12 @@ async fn handle_http<C: EgressConnector + 'static>(
     };
 
     if let Some((status, msg)) = check_allowlist(&target.host, allowlist.as_ref()) {
-        audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Denied, msg.clone(), None));
+        audit.record(crate::audit::EgressAuditRecord::new(
+            target.host.clone(),
+            crate::audit::AuditOutcome::Denied,
+            msg.clone(),
+            None,
+        ));
         write_error(&mut client, status, &msg).await;
         return Err(());
     }
@@ -143,28 +211,61 @@ async fn handle_http<C: EgressConnector + 'static>(
     let primary = match resolve_primary(&target.host, &policy) {
         Ok(v) => v,
         Err((status, msg)) => {
-            audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Denied, msg.clone(), None));
+            audit.record(crate::audit::EgressAuditRecord::new(
+                target.host.clone(),
+                crate::audit::AuditOutcome::Denied,
+                msg.clone(),
+                None,
+            ));
             write_error(&mut client, status, &msg).await;
             return Err(());
         }
     };
 
-    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(&primary, &target, &connectors, failover.as_ref(), health_view.as_deref(), candidate_selector.as_deref(), geo_filter.as_ref()).await {
+    let (egress_id, mut tunnel, failover_used) = match connect_with_failover(
+        &primary,
+        &target,
+        &connectors,
+        failover.as_ref(),
+        health_view.as_deref(),
+        candidate_selector.as_deref(),
+        geo_filter.as_ref(),
+    )
+    .await
+    {
         Ok(v) => v,
         Err(msg) => {
-            audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Failed, msg.clone(), Some(primary)));
+            audit.record(crate::audit::EgressAuditRecord::new(
+                target.host.clone(),
+                crate::audit::AuditOutcome::Failed,
+                msg.clone(),
+                Some(primary),
+            ));
             write_error(&mut client, 502, &msg).await;
             return Err(());
         }
     };
-    let reason = if failover_used { "forwarded via failover".to_string() } else { "forwarded".to_string() };
-    audit.record(crate::audit::EgressAuditRecord::new(target.host.clone(), crate::audit::AuditOutcome::Allowed, reason, Some(egress_id)));
+    let reason = if failover_used {
+        "forwarded via failover".to_string()
+    } else {
+        "forwarded".to_string()
+    };
+    audit.record(crate::audit::EgressAuditRecord::new(
+        target.host.clone(),
+        crate::audit::AuditOutcome::Allowed,
+        reason,
+        Some(egress_id),
+    ));
 
     let mut new_head = format!(
         "{} {} {}\r\n",
         method,
         path,
-        if version.is_empty() { "HTTP/1.1" } else { version }
+        if version.is_empty() {
+            "HTTP/1.1"
+        } else {
+            version
+        }
     );
     let mut has_host = false;
     for line in head.lines().skip(1) {
@@ -208,12 +309,13 @@ async fn handle_http<C: EgressConnector + 'static>(
     Ok(())
 }
 
-
 fn check_allowlist(
     domain: &str,
     allowlist: Option<&domain_egress_policy::TargetAllowlist>,
 ) -> Option<(u16, String)> {
-    let Some(allowlist) = allowlist else { return None; };
+    let Some(allowlist) = allowlist else {
+        return None;
+    };
     match allowlist.check(domain) {
         Ok(d) if d.allowed => None,
         Ok(d) => Some((403, d.reason)),
@@ -226,10 +328,7 @@ fn check_allowlist(
         Err(_) => Some((403, "target not in allowlist".to_string())),
     }
 }
-fn resolve_primary(
-    domain: &str,
-    policy: &DomainEgressPolicy,
-) -> Result<String, (u16, String)> {
+fn resolve_primary(domain: &str, policy: &DomainEgressPolicy) -> Result<String, (u16, String)> {
     let resolution = policy.resolve(domain).map_err(|e| match e {
         domain_egress_policy::DomainResolutionError::InvalidDomain { .. } => {
             (400, "invalid target domain".to_string())
@@ -251,9 +350,19 @@ fn apply_geo_filter(
     use egress_geo_policy::GeoSelector;
     let selector = egress_geo_policy::DefaultGeoSelector;
     let selection = selector.select(&cfg.nodes, &cfg.rule).map_err(|_| ())?;
-    let allowed: std::collections::HashSet<&str> = selection.matched_node_ids.iter().map(|s| s.as_str()).collect();
-    let filtered: Vec<String> = candidates.iter().filter(|id| allowed.contains(id.as_str())).cloned().collect();
-    if filtered.is_empty() { return Err(()); }
+    let allowed: std::collections::HashSet<&str> = selection
+        .matched_node_ids
+        .iter()
+        .map(|s| s.as_str())
+        .collect();
+    let filtered: Vec<String> = candidates
+        .iter()
+        .filter(|id| allowed.contains(id.as_str()))
+        .cloned()
+        .collect();
+    if filtered.is_empty() {
+        return Err(());
+    }
     Ok(filtered)
 }
 
@@ -273,7 +382,9 @@ fn build_candidates(
             }
         }
     }
-    let Some(hv) = health_view else { return ordered; };
+    let Some(hv) = health_view else {
+        return ordered;
+    };
     let mut healthy = Vec::new();
     let mut unknown = Vec::new();
     for id in ordered {
@@ -302,7 +413,8 @@ async fn connect_with_failover<C: EgressConnector + 'static>(
 ) -> Result<(String, crate::egress::BoxedTunnel, bool), String> {
     let mut candidates = build_candidates(primary, failover, health_view);
     if let Some(gf) = geo_filter {
-        candidates = apply_geo_filter(gf, &candidates).map_err(|_| "no available egress".to_string())?;
+        candidates =
+            apply_geo_filter(gf, &candidates).map_err(|_| "no available egress".to_string())?;
     }
     if let Some(sel) = candidate_selector {
         candidates = sel.select(primary, &candidates);

@@ -17,7 +17,9 @@ impl CandidateSelector for RotationCandidateSelector {
         if candidates.is_empty() {
             return Vec::new();
         }
-        let pool = egress_rotation::RotationPool { candidates: candidates.to_vec() };
+        let pool = egress_rotation::RotationPool {
+            candidates: candidates.to_vec(),
+        };
         let Ok(decision) = self.policy.select(&pool) else {
             return Vec::new();
         };
@@ -40,7 +42,9 @@ impl CandidateSelector for LoadBalanceCandidateSelector {
         if candidates.is_empty() {
             return Vec::new();
         }
-        let pool = egress_load_balance::BalancePool { candidates: candidates.to_vec() };
+        let pool = egress_load_balance::BalancePool {
+            candidates: candidates.to_vec(),
+        };
         let Ok(decision) = self.balancer.select(&pool) else {
             return Vec::new();
         };

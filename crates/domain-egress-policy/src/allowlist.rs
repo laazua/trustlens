@@ -1,5 +1,5 @@
 use crate::error::{DomainPolicyConfigError, DomainResolutionError};
-use crate::validate::{normalize_domain, normalize_pattern, pattern_key, NormalizedPattern};
+use crate::validate::{NormalizedPattern, normalize_domain, normalize_pattern, pattern_key};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AllowlistRule {
@@ -37,18 +37,23 @@ impl TargetAllowlist {
     }
 
     pub fn check(&self, domain: &str) -> Result<AllowlistDecision, DomainResolutionError> {
-        self.validate().map_err(|source| DomainResolutionError::InvalidPolicy { source })?;
-        let normalized_domain = normalize_domain(domain).map_err(|reason| {
-            DomainResolutionError::InvalidDomain {
+        self.validate()
+            .map_err(|source| DomainResolutionError::InvalidPolicy { source })?;
+        let normalized_domain =
+            normalize_domain(domain).map_err(|reason| DomainResolutionError::InvalidDomain {
                 domain: domain.to_string(),
                 reason,
-            }
-        })?;
+            })?;
 
         // exact first
         for rule in &self.rules {
-            let p = normalize_pattern(&rule.pattern).map_err(|reason| DomainResolutionError::InvalidPolicy {
-                source: DomainPolicyConfigError::InvalidField { field: "allowlist[].pattern".to_string(), reason },
+            let p = normalize_pattern(&rule.pattern).map_err(|reason| {
+                DomainResolutionError::InvalidPolicy {
+                    source: DomainPolicyConfigError::InvalidField {
+                        field: "allowlist[].pattern".to_string(),
+                        reason,
+                    },
+                }
             })?;
             if let NormalizedPattern::Exact(ref d) = p {
                 if d == &normalized_domain {
@@ -63,14 +68,25 @@ impl TargetAllowlist {
         // most specific suffix
         let mut best: Option<(usize, NormalizedPattern)> = None;
         for rule in &self.rules {
-            let p = normalize_pattern(&rule.pattern).map_err(|reason| DomainResolutionError::InvalidPolicy {
-                source: DomainPolicyConfigError::InvalidField { field: "allowlist[].pattern".to_string(), reason },
+            let p = normalize_pattern(&rule.pattern).map_err(|reason| {
+                DomainResolutionError::InvalidPolicy {
+                    source: DomainPolicyConfigError::InvalidField {
+                        field: "allowlist[].pattern".to_string(),
+                        reason,
+                    },
+                }
             })?;
             if let NormalizedPattern::SuffixWildcard { ref suffix, labels } = p {
-                let is_match = normalized_domain == *suffix || normalized_domain.ends_with(&format!(".{suffix}"));
+                let is_match = normalized_domain == *suffix
+                    || normalized_domain.ends_with(&format!(".{suffix}"));
                 if is_match {
-                    let replace = match &best { None => true, Some((best_labels, _)) => labels > *best_labels };
-                    if replace { best = Some((labels, p)); }
+                    let replace = match &best {
+                        None => true,
+                        Some((best_labels, _)) => labels > *best_labels,
+                    };
+                    if replace {
+                        best = Some((labels, p));
+                    }
                 }
             }
         }

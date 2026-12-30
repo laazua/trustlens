@@ -1,6 +1,6 @@
+use crate::ProxyAccess;
 use crate::model::{AccessError, AccessRequest, AccessResult};
 use crate::validate::validate_request;
-use crate::ProxyAccess;
 use std::io::Read;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
@@ -34,10 +34,11 @@ impl ProxyAccess for ReqwestProxyClient {
         validate_request(request)?;
         preflight_proxy(request)?;
 
-        let proxy = reqwest::Proxy::all(&request.proxy.url).map_err(|e| AccessError::ProxyFailure {
-            proxy: request.proxy.url.clone(),
-            reason: format!("invalid proxy: {e}"),
-        })?;
+        let proxy =
+            reqwest::Proxy::all(&request.proxy.url).map_err(|e| AccessError::ProxyFailure {
+                proxy: request.proxy.url.clone(),
+                reason: format!("invalid proxy: {e}"),
+            })?;
 
         let mut builder = reqwest::blocking::Client::builder()
             .proxy(proxy)
@@ -47,10 +48,11 @@ impl ProxyAccess for ReqwestProxyClient {
             builder = builder.danger_accept_invalid_certs(true);
         }
         if let Some(pem) = &self.extra_root_cert_pem {
-            let cert = reqwest::Certificate::from_pem(pem).map_err(|e| AccessError::InvalidInput {
-                field: "root_cert".to_string(),
-                reason: format!("invalid certificate: {e}"),
-            })?;
+            let cert =
+                reqwest::Certificate::from_pem(pem).map_err(|e| AccessError::InvalidInput {
+                    field: "root_cert".to_string(),
+                    reason: format!("invalid certificate: {e}"),
+                })?;
             builder = builder.add_root_certificate(cert);
         }
         let client = builder.build().map_err(|e| AccessError::ProxyFailure {
@@ -116,10 +118,12 @@ fn read_body_limited(
     let mut buf = Vec::new();
     let mut chunk = [0u8; 8192];
     loop {
-        let n = resp.read(&mut chunk).map_err(|e| AccessError::TargetFailure {
-            target: target.to_string(),
-            reason: format!("read body failed: {e}"),
-        })?;
+        let n = resp
+            .read(&mut chunk)
+            .map_err(|e| AccessError::TargetFailure {
+                target: target.to_string(),
+                reason: format!("read body failed: {e}"),
+            })?;
         if n == 0 {
             break;
         }

@@ -4,8 +4,12 @@ use domain_egress_policy::{AllowlistRule, TargetAllowlist};
 fn exact_and_wildcard_match_allow() {
     let al = TargetAllowlist {
         rules: vec![
-            AllowlistRule { pattern: "example.com".to_string() },
-            AllowlistRule { pattern: "*.api.example.com".to_string() },
+            AllowlistRule {
+                pattern: "example.com".to_string(),
+            },
+            AllowlistRule {
+                pattern: "*.api.example.com".to_string(),
+            },
         ],
     };
     let d = al.check("example.com").unwrap();
@@ -19,7 +23,11 @@ fn exact_and_wildcard_match_allow() {
 
 #[test]
 fn unmatched_is_denied() {
-    let al = TargetAllowlist { rules: vec![AllowlistRule { pattern: "example.com".to_string() }] };
+    let al = TargetAllowlist {
+        rules: vec![AllowlistRule {
+            pattern: "example.com".to_string(),
+        }],
+    };
     let d = al.check("evil.com").unwrap();
     assert!(!d.allowed);
     assert!(d.reason.contains("not in allowlist"));
@@ -34,7 +42,11 @@ fn empty_allowlist_denies_all() {
 
 #[test]
 fn normalization_case_and_trailing_dot() {
-    let al = TargetAllowlist { rules: vec![AllowlistRule { pattern: "EXAMPLE.COM.".to_string() }] };
+    let al = TargetAllowlist {
+        rules: vec![AllowlistRule {
+            pattern: "EXAMPLE.COM.".to_string(),
+        }],
+    };
     let d = al.check("Example.Com.").unwrap();
     assert!(d.allowed);
 }

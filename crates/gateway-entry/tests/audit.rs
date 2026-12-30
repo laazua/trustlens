@@ -1,8 +1,11 @@
 mod common;
 
-use common::{send_http_proxy_get, MockHttpTarget, FakeEgress};
+use common::{FakeEgress, MockHttpTarget, send_http_proxy_get};
 use domain_egress_policy::{AllowlistRule, TargetAllowlist};
-use gateway_entry::{AuditOutcome, AuditSink, EgressBinding, GatewayEntry, InMemoryAuditStore, RoutedGatewayEntryConfig};
+use gateway_entry::{
+    AuditOutcome, AuditSink, EgressBinding, GatewayEntry, InMemoryAuditStore,
+    RoutedGatewayEntryConfig,
+};
 use std::collections::HashMap;
 
 fn cfg() -> RoutedGatewayEntryConfig {
@@ -21,7 +24,10 @@ fn cfg() -> RoutedGatewayEntryConfig {
 async fn allowed_request_is_audited() {
     let target = MockHttpTarget::start("ok");
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let store = InMemoryAuditStore::new(100);
     let mut entry = GatewayEntry::with_audit_sink(cfg(), connectors, store.clone()).unwrap();
     entry.start().await.unwrap();
@@ -43,9 +49,16 @@ async fn denied_and_failed_are_audited() {
     // denied by allowlist
     let target = MockHttpTarget::start("nope");
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let mut cfg = cfg();
-    cfg.allowlist = Some(TargetAllowlist { rules: vec![AllowlistRule { pattern: "allowed.example".to_string() }] });
+    cfg.allowlist = Some(TargetAllowlist {
+        rules: vec![AllowlistRule {
+            pattern: "allowed.example".to_string(),
+        }],
+    });
     let store = InMemoryAuditStore::new(100);
     let mut entry = GatewayEntry::with_audit_sink(cfg, connectors, store.clone()).unwrap();
     entry.start().await.unwrap();
@@ -77,7 +90,9 @@ async fn denied_and_failed_are_audited() {
     assert_eq!(recs2[0].egress_id.as_deref(), Some("egress-1"));
 }
 
-fn cfg2() -> RoutedGatewayEntryConfig { cfg() }
+fn cfg2() -> RoutedGatewayEntryConfig {
+    cfg()
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn audit_does_not_leak_sensitive_values() {

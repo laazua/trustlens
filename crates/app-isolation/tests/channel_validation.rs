@@ -1,4 +1,6 @@
-use app_isolation::{AppIsolationConfig, ApplicationIsolationChannelConfig, validate::validate_config};
+use app_isolation::{
+    AppIsolationConfig, ApplicationIsolationChannelConfig, validate::validate_config,
+};
 use domain_egress_policy::{DomainEgressPolicy, DomainEgressRule};
 use gateway_entry::EgressBinding;
 
@@ -14,7 +16,10 @@ fn channel(id: &str, listen: &str, egress_id: &str) -> ApplicationIsolationChann
             }],
             default_egress_binding_id: None,
         },
-        egresses: vec![EgressBinding::http_proxy(egress_id, "http://127.0.0.1:8080")],
+        egresses: vec![EgressBinding::http_proxy(
+            egress_id,
+            "http://127.0.0.1:8080",
+        )],
         max_connections: 64,
         enabled: true,
     }
@@ -41,7 +46,9 @@ fn duplicate_channel_id_is_rejected() {
     let c1 = channel("app-a", "127.0.0.1:1", "eg-a");
     let mut c2 = channel("app-a", "127.0.0.1:2", "eg-b");
     c2.policy.rules[0].egress_binding_id = "eg-b".to_string();
-    let cfg = AppIsolationConfig { channels: vec![c1, c2] };
+    let cfg = AppIsolationConfig {
+        channels: vec![c1, c2],
+    };
     let err = validate_config(&cfg).unwrap_err().to_string();
     assert!(err.contains("duplicate channel id") || err.contains("app-a"));
 }
@@ -60,7 +67,9 @@ fn duplicate_listen_addr_is_rejected() {
     let c1 = channel("app-a", "127.0.0.1:8080", "eg-a");
     let mut c2 = channel("app-b", "127.0.0.1:8080", "eg-b");
     c2.policy.rules[0].egress_binding_id = "eg-b".to_string();
-    let cfg = AppIsolationConfig { channels: vec![c1, c2] };
+    let cfg = AppIsolationConfig {
+        channels: vec![c1, c2],
+    };
     let err = validate_config(&cfg).unwrap_err().to_string();
     assert!(err.contains("duplicate listen addr") || err.contains("127.0.0.1:8080"));
 }
@@ -98,7 +107,9 @@ fn duplicate_listen_addr_conflict_is_rejected_with_field() {
     let c1 = channel("app-a", "127.0.0.1:9000", "eg-a");
     let mut c2 = channel("app-b", "127.0.0.1:9000", "eg-b");
     c2.policy.rules[0].egress_binding_id = "eg-b".to_string();
-    let cfg = AppIsolationConfig { channels: vec![c1, c2] };
+    let cfg = AppIsolationConfig {
+        channels: vec![c1, c2],
+    };
     let err = validate_config(&cfg).unwrap_err().to_string();
     assert!(err.contains("127.0.0.1:9000"));
 }

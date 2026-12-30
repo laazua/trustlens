@@ -148,4 +148,3 @@ fn handle_proxy_conn(mut client: TcpStream, hits: Arc<Mutex<Vec<String>>>) {
         let _ = client.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n");
     }
 }
-

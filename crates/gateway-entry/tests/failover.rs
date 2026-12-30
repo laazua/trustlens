@@ -1,6 +1,6 @@
 mod common;
 
-use common::{send_http_proxy_get, FakeEgress, MockHttpTarget};
+use common::{FakeEgress, MockHttpTarget, send_http_proxy_get};
 use gateway_entry::{
     EgressBinding, EgressHealthState, FailoverConfig, GatewayEntry, HealthView,
     RoutedGatewayEntryConfig,
@@ -24,7 +24,10 @@ impl MapHealth {
 
 impl HealthView for MapHealth {
     fn health_status(&self, egress_id: &str) -> EgressHealthState {
-        self.map.get(egress_id).cloned().unwrap_or(EgressHealthState::Unknown)
+        self.map
+            .get(egress_id)
+            .cloned()
+            .unwrap_or(EgressHealthState::Unknown)
     }
 }
 
@@ -70,7 +73,11 @@ async fn unhealthy_primary_fails_over_to_healthy_backup() {
     let out = send_http_proxy_get(&addr, "example.com", "/");
     assert!(out.contains("200 OK"));
     assert!(out.contains("from-backup"));
-    assert_eq!(primary_calls.lock().unwrap().len(), 0, "unhealthy primary must be skipped");
+    assert_eq!(
+        primary_calls.lock().unwrap().len(),
+        0,
+        "unhealthy primary must be skipped"
+    );
     assert_eq!(backup_calls.lock().unwrap().len(), 1);
 
     entry.stop().await.unwrap();
@@ -121,7 +128,11 @@ async fn all_candidates_unavailable_fails_closed() {
 
     let out = send_http_proxy_get(&addr, "example.com", "/");
     assert!(out.contains("502"));
-    assert!(out.to_lowercase().contains("no available egress") || out.to_lowercase().contains("connect failed") || out.to_lowercase().contains("egress"));
+    assert!(
+        out.to_lowercase().contains("no available egress")
+            || out.to_lowercase().contains("connect failed")
+            || out.to_lowercase().contains("egress")
+    );
 
     entry.stop().await.unwrap();
 }
@@ -139,7 +150,9 @@ async fn allowlist_denied_does_not_trigger_failover() {
 
     let mut cfg = base_cfg();
     cfg.allowlist = Some(domain_egress_policy::TargetAllowlist {
-        rules: vec![domain_egress_policy::AllowlistRule { pattern: "allowed.example".to_string() }],
+        rules: vec![domain_egress_policy::AllowlistRule {
+            pattern: "allowed.example".to_string(),
+        }],
     });
     let mut map = HashMap::new();
     map.insert("primary".to_string(), vec!["backup".to_string()]);

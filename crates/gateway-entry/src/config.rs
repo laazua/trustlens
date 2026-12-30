@@ -32,8 +32,12 @@ pub struct EgressConfig {
     pub enabled: bool,
 }
 
-fn default_enabled() -> bool { true }
-fn default_true() -> bool { true }
+fn default_enabled() -> bool {
+    true
+}
+fn default_true() -> bool {
+    true
+}
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct PolicyConfig {
@@ -93,74 +97,128 @@ impl GatewayConfig {
             path: path_ref.display().to_string(),
             reason: e.to_string(),
         })?;
-        let cfg: GatewayConfig = toml::from_str(&content).map_err(|e| ConfigError::Parse { reason: e.to_string() })?;
+        let cfg: GatewayConfig = toml::from_str(&content).map_err(|e| ConfigError::Parse {
+            reason: e.to_string(),
+        })?;
         cfg.validate()?;
         Ok(cfg)
     }
 
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.listen_addr.trim().is_empty() {
-            return Err(ConfigError::Invalid { field: "listen_addr".to_string(), reason: "must not be empty".to_string() });
+            return Err(ConfigError::Invalid {
+                field: "listen_addr".to_string(),
+                reason: "must not be empty".to_string(),
+            });
         }
         if self.egresses.is_empty() {
-            return Err(ConfigError::Invalid { field: "egresses".to_string(), reason: "must not be empty".to_string() });
+            return Err(ConfigError::Invalid {
+                field: "egresses".to_string(),
+                reason: "must not be empty".to_string(),
+            });
         }
         let mut seen = std::collections::HashSet::new();
         for e in &self.egresses {
             if e.id.trim().is_empty() {
-                return Err(ConfigError::Invalid { field: "egresses[].id".to_string(), reason: "must not be empty".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "egresses[].id".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
             }
             if !seen.insert(e.id.clone()) {
-                return Err(ConfigError::Invalid { field: "egresses[].id".to_string(), reason: format!("duplicate id `{}`", e.id) });
+                return Err(ConfigError::Invalid {
+                    field: "egresses[].id".to_string(),
+                    reason: format!("duplicate id `{}`", e.id),
+                });
             }
             if e.kind != "http_proxy" {
-                return Err(ConfigError::Invalid { field: "egresses[].kind".to_string(), reason: "only `http_proxy` is supported".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "egresses[].kind".to_string(),
+                    reason: "only `http_proxy` is supported".to_string(),
+                });
             }
             if e.endpoint.trim().is_empty() {
-                return Err(ConfigError::Invalid { field: "egresses[].endpoint".to_string(), reason: "must not be empty".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "egresses[].endpoint".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
             }
-            let u = url::Url::parse(&e.endpoint).map_err(|err| ConfigError::Invalid { field: "egresses[].endpoint".to_string(), reason: format!("invalid endpoint: {err}") })?;
+            let u = url::Url::parse(&e.endpoint).map_err(|err| ConfigError::Invalid {
+                field: "egresses[].endpoint".to_string(),
+                reason: format!("invalid endpoint: {err}"),
+            })?;
             if u.host_str().is_none() || u.port().is_none() {
-                return Err(ConfigError::Invalid { field: "egresses[].endpoint".to_string(), reason: "endpoint must include host and port".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "egresses[].endpoint".to_string(),
+                    reason: "endpoint must include host and port".to_string(),
+                });
             }
         }
-        let egress_ids: std::collections::HashSet<&str> = self.egresses.iter().map(|e| e.id.as_str()).collect();
+        let egress_ids: std::collections::HashSet<&str> =
+            self.egresses.iter().map(|e| e.id.as_str()).collect();
         if let Some(def) = &self.policy.default_egress_binding_id {
             if def.trim().is_empty() {
-                return Err(ConfigError::Invalid { field: "policy.default_egress_binding_id".to_string(), reason: "must not be empty when provided".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "policy.default_egress_binding_id".to_string(),
+                    reason: "must not be empty when provided".to_string(),
+                });
             }
             if !self.egresses.iter().any(|e| e.id == *def && e.enabled) {
-                return Err(ConfigError::Invalid { field: "policy.default_egress_binding_id".to_string(), reason: "must reference an enabled egress id".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "policy.default_egress_binding_id".to_string(),
+                    reason: "must reference an enabled egress id".to_string(),
+                });
             }
         } else {
-            return Err(ConfigError::Invalid { field: "policy.default_egress_binding_id".to_string(), reason: "must be set".to_string() });
+            return Err(ConfigError::Invalid {
+                field: "policy.default_egress_binding_id".to_string(),
+                reason: "must be set".to_string(),
+            });
         }
 
         if let Some(al) = &self.allowlist {
             if al.rules.is_empty() {
-                return Err(ConfigError::Invalid { field: "allowlist.rules".to_string(), reason: "must not be empty".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "allowlist.rules".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
             }
             for r in &al.rules {
                 if r.pattern.trim().is_empty() {
-                    return Err(ConfigError::Invalid { field: "allowlist.rules[].pattern".to_string(), reason: "must not be empty".to_string() });
+                    return Err(ConfigError::Invalid {
+                        field: "allowlist.rules[].pattern".to_string(),
+                        reason: "must not be empty".to_string(),
+                    });
                 }
             }
         }
 
         if let Some(fo) = &self.failover {
             if fo.candidates_by_primary.is_empty() {
-                return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: "must not be empty".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "failover.candidates_by_primary".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
             }
             for (primary, candidates) in &fo.candidates_by_primary {
                 if primary.trim().is_empty() || !egress_ids.contains(primary.as_str()) {
-                    return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: format!("unknown primary egress id `{primary}`") });
+                    return Err(ConfigError::Invalid {
+                        field: "failover.candidates_by_primary".to_string(),
+                        reason: format!("unknown primary egress id `{primary}`"),
+                    });
                 }
                 if candidates.is_empty() {
-                    return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: "candidate list must not be empty".to_string() });
+                    return Err(ConfigError::Invalid {
+                        field: "failover.candidates_by_primary".to_string(),
+                        reason: "candidate list must not be empty".to_string(),
+                    });
                 }
                 for c in candidates {
                     if c.trim().is_empty() || !egress_ids.contains(c.as_str()) {
-                        return Err(ConfigError::Invalid { field: "failover.candidates_by_primary".to_string(), reason: format!("unknown candidate egress id `{c}`") });
+                        return Err(ConfigError::Invalid {
+                            field: "failover.candidates_by_primary".to_string(),
+                            reason: format!("unknown candidate egress id `{c}`"),
+                        });
                     }
                 }
             }
@@ -169,37 +227,66 @@ impl GatewayConfig {
         if let Some(sel) = &self.candidate_selector {
             match sel.as_str() {
                 "rotation" | "load_balance" => {}
-                _ => return Err(ConfigError::Invalid { field: "candidate_selector".to_string(), reason: "must be `rotation` or `load_balance`".to_string() }),
+                _ => {
+                    return Err(ConfigError::Invalid {
+                        field: "candidate_selector".to_string(),
+                        reason: "must be `rotation` or `load_balance`".to_string(),
+                    });
+                }
             }
         }
 
         if let Some(gf) = &self.geo_filter {
             if gf.rule.country_code.trim().is_empty() {
-                return Err(ConfigError::Invalid { field: "geo_filter.rule.country_code".to_string(), reason: "must not be empty".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "geo_filter.rule.country_code".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
             }
             if gf.nodes.is_empty() {
-                return Err(ConfigError::Invalid { field: "geo_filter.nodes".to_string(), reason: "must not be empty".to_string() });
+                return Err(ConfigError::Invalid {
+                    field: "geo_filter.nodes".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
             }
             for n in &gf.nodes {
                 if n.id.trim().is_empty() || !egress_ids.contains(n.id.as_str()) {
-                    return Err(ConfigError::Invalid { field: "geo_filter.nodes[].id".to_string(), reason: format!("unknown egress id `{}`", n.id) });
+                    return Err(ConfigError::Invalid {
+                        field: "geo_filter.nodes[].id".to_string(),
+                        reason: format!("unknown egress id `{}`", n.id),
+                    });
                 }
                 if n.country_code.trim().is_empty() {
-                    return Err(ConfigError::Invalid { field: "geo_filter.nodes[].country_code".to_string(), reason: "must not be empty".to_string() });
+                    return Err(ConfigError::Invalid {
+                        field: "geo_filter.nodes[].country_code".to_string(),
+                        reason: "must not be empty".to_string(),
+                    });
                 }
             }
         }
         Ok(())
     }
 
-    pub fn into_runtime(self) -> Result<(RoutedGatewayEntryConfig, HashMap<String, HttpProxyConnector>), ConfigError> {
+    pub fn into_runtime(
+        self,
+    ) -> Result<
+        (
+            RoutedGatewayEntryConfig,
+            HashMap<String, HttpProxyConnector>,
+        ),
+        ConfigError,
+    > {
         self.validate()?;
-        let egresses: Vec<EgressBinding> = self.egresses.iter().map(|e| EgressBinding {
-            id: e.id.clone(),
-            kind: EgressKind::HttpProxy,
-            endpoint: e.endpoint.clone(),
-            enabled: e.enabled,
-        }).collect();
+        let egresses: Vec<EgressBinding> = self
+            .egresses
+            .iter()
+            .map(|e| EgressBinding {
+                id: e.id.clone(),
+                kind: EgressKind::HttpProxy,
+                endpoint: e.endpoint.clone(),
+                enabled: e.enabled,
+            })
+            .collect();
         let mut connectors = HashMap::new();
         for e in &self.egresses {
             if e.enabled {
@@ -213,7 +300,13 @@ impl GatewayConfig {
         let mut cfg = RoutedGatewayEntryConfig::new(self.listen_addr.clone(), policy, egresses);
 
         cfg.allowlist = self.allowlist.as_ref().map(|al| TargetAllowlist {
-            rules: al.rules.iter().map(|r| AllowlistRule { pattern: r.pattern.clone() }).collect(),
+            rules: al
+                .rules
+                .iter()
+                .map(|r| AllowlistRule {
+                    pattern: r.pattern.clone(),
+                })
+                .collect(),
         });
 
         cfg.failover = self.failover.as_ref().map(|fo| {
@@ -225,14 +318,29 @@ impl GatewayConfig {
         });
 
         cfg.candidate_selector = match self.candidate_selector.as_deref() {
-            Some("rotation") => Some(Arc::new(RotationCandidateSelector::new(Arc::new(egress_rotation::RoundRobinRotation::new())))),
-            Some("load_balance") => Some(Arc::new(LoadBalanceCandidateSelector::new(Arc::new(egress_load_balance::RoundRobinBalancer::new())))),
+            Some("rotation") => Some(Arc::new(RotationCandidateSelector::new(Arc::new(
+                egress_rotation::RoundRobinRotation::new(),
+            )))),
+            Some("load_balance") => Some(Arc::new(LoadBalanceCandidateSelector::new(Arc::new(
+                egress_load_balance::RoundRobinBalancer::new(),
+            )))),
             _ => None,
         };
 
         cfg.geo_filter = self.geo_filter.as_ref().map(|gf| GeoFilterConfig {
-            rule: GeoRule { country_code: gf.rule.country_code.clone(), region: gf.rule.region.clone() },
-            nodes: gf.nodes.iter().map(|n| GeoNode { id: n.id.clone(), country_code: n.country_code.clone(), region: n.region.clone() }).collect(),
+            rule: GeoRule {
+                country_code: gf.rule.country_code.clone(),
+                region: gf.rule.region.clone(),
+            },
+            nodes: gf
+                .nodes
+                .iter()
+                .map(|n| GeoNode {
+                    id: n.id.clone(),
+                    country_code: n.country_code.clone(),
+                    region: n.region.clone(),
+                })
+                .collect(),
         });
 
         Ok((cfg, connectors))

@@ -1,6 +1,6 @@
 use crate::error::DomainResolutionError;
 use crate::model::{DomainEgressPolicy, EgressResolution, MatchKind};
-use crate::validate::{normalize_domain, normalize_pattern, pattern_key, NormalizedPattern};
+use crate::validate::{NormalizedPattern, normalize_domain, normalize_pattern, pattern_key};
 
 pub trait DomainPolicyResolver {
     fn resolve(&self, domain: &str) -> Result<EgressResolution, DomainResolutionError>;
@@ -11,12 +11,11 @@ impl DomainPolicyResolver for DomainEgressPolicy {
         self.validate()
             .map_err(|source| DomainResolutionError::InvalidPolicy { source })?;
 
-        let normalized_domain = normalize_domain(domain).map_err(|reason| {
-            DomainResolutionError::InvalidDomain {
+        let normalized_domain =
+            normalize_domain(domain).map_err(|reason| DomainResolutionError::InvalidDomain {
                 domain: domain.to_string(),
                 reason,
-            }
-        })?;
+            })?;
 
         // 精确匹配优先
         for rule in &self.rules {

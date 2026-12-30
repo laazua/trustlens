@@ -1,9 +1,12 @@
 mod common;
 
-use common::{send_http_proxy_get, FakeEgress, MockHttpTarget};
+use common::{FakeEgress, MockHttpTarget, send_http_proxy_get};
 use egress_load_balance::RoundRobinBalancer;
 use egress_rotation::RoundRobinRotation;
-use gateway_entry::{EgressBinding, GatewayEntry, LoadBalanceCandidateSelector, RotationCandidateSelector, RoutedGatewayEntryConfig};
+use gateway_entry::{
+    EgressBinding, GatewayEntry, LoadBalanceCandidateSelector, RotationCandidateSelector,
+    RoutedGatewayEntryConfig,
+};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -36,8 +39,17 @@ async fn rotation_adapter_rotates_egress_usage() {
     let secondary_calls = secondary.calls.clone();
 
     let mut cfg = base_cfg();
-    cfg.candidate_selector = Some(Arc::new(RotationCandidateSelector::new(Arc::new(RoundRobinRotation::new()))));
-    let mut entry = GatewayEntry::new(cfg, HashMap::from([("primary".to_string(), primary), ("secondary".to_string(), secondary)])).unwrap();
+    cfg.candidate_selector = Some(Arc::new(RotationCandidateSelector::new(Arc::new(
+        RoundRobinRotation::new(),
+    ))));
+    let mut entry = GatewayEntry::new(
+        cfg,
+        HashMap::from([
+            ("primary".to_string(), primary),
+            ("secondary".to_string(), secondary),
+        ]),
+    )
+    .unwrap();
     entry.start().await.unwrap();
 
     let out1 = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
@@ -59,8 +71,17 @@ async fn load_balance_adapter_distributes_egress_usage() {
     let secondary_calls = secondary.calls.clone();
 
     let mut cfg = base_cfg();
-    cfg.candidate_selector = Some(Arc::new(LoadBalanceCandidateSelector::new(Arc::new(RoundRobinBalancer::new()))));
-    let mut entry = GatewayEntry::new(cfg, HashMap::from([("primary".to_string(), primary), ("secondary".to_string(), secondary)])).unwrap();
+    cfg.candidate_selector = Some(Arc::new(LoadBalanceCandidateSelector::new(Arc::new(
+        RoundRobinBalancer::new(),
+    ))));
+    let mut entry = GatewayEntry::new(
+        cfg,
+        HashMap::from([
+            ("primary".to_string(), primary),
+            ("secondary".to_string(), secondary),
+        ]),
+    )
+    .unwrap();
     entry.start().await.unwrap();
 
     let out1 = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");

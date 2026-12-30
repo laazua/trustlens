@@ -55,13 +55,19 @@ pub struct FailoverConfig {
 
 impl Default for FailoverConfig {
     fn default() -> Self {
-        Self { candidates_by_primary: std::collections::HashMap::new(), try_unknown: true }
+        Self {
+            candidates_by_primary: std::collections::HashMap::new(),
+            try_unknown: true,
+        }
     }
 }
 
 impl FailoverConfig {
     pub fn new(candidates_by_primary: std::collections::HashMap<String, Vec<String>>) -> Self {
-        Self { candidates_by_primary, try_unknown: true }
+        Self {
+            candidates_by_primary,
+            try_unknown: true,
+        }
     }
 }
 
@@ -87,8 +93,17 @@ impl std::fmt::Debug for RoutedGatewayEntryConfig {
             .field("max_connections", &self.max_connections)
             .field("allowlist", &self.allowlist)
             .field("failover", &self.failover)
-            .field("health_view", &self.health_view.as_ref().map(|_| "<HealthView>"))
-            .field("candidate_selector", &self.candidate_selector.as_ref().map(|_| "<CandidateSelector>"))
+            .field(
+                "health_view",
+                &self.health_view.as_ref().map(|_| "<HealthView>"),
+            )
+            .field(
+                "candidate_selector",
+                &self
+                    .candidate_selector
+                    .as_ref()
+                    .map(|_| "<CandidateSelector>"),
+            )
             .field("geo_filter", &self.geo_filter)
             .finish()
     }
@@ -175,7 +190,9 @@ impl TryFrom<egress_binding::EgressBinding> for EgressBinding {
     }
 }
 
-pub fn map_binding_config_error(err: egress_binding::BindingConfigError) -> crate::model::EntryError {
+pub fn map_binding_config_error(
+    err: egress_binding::BindingConfigError,
+) -> crate::model::EntryError {
     match err {
         egress_binding::BindingConfigError::InvalidField { field, reason } => {
             let mapped = match field.as_str() {
@@ -188,10 +205,12 @@ pub fn map_binding_config_error(err: egress_binding::BindingConfigError) -> crat
                 reason,
             }
         }
-        egress_binding::BindingConfigError::DuplicateId { id } => crate::model::EntryError::InvalidConfig {
-            field: "egress.id".to_string(),
-            reason: format!("duplicate binding id `{id}`"),
-        },
+        egress_binding::BindingConfigError::DuplicateId { id } => {
+            crate::model::EntryError::InvalidConfig {
+                field: "egress.id".to_string(),
+                reason: format!("duplicate binding id `{id}`"),
+            }
+        }
     }
 }
 
@@ -238,8 +257,13 @@ impl TargetAddr {
                 port: sa.port(),
             });
         }
-        let (host, port) = s.rsplit_once(':').ok_or_else(|| "missing port".to_string())?;
-        let host = host.trim_start_matches('[').trim_end_matches(']').to_string();
+        let (host, port) = s
+            .rsplit_once(':')
+            .ok_or_else(|| "missing port".to_string())?;
+        let host = host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_string();
         if host.is_empty() {
             return Err("host is empty".to_string());
         }

@@ -26,7 +26,9 @@ pub struct EgressNodeRegistry {
 
 impl EgressNodeRegistry {
     pub fn new() -> Self {
-        Self { nodes: BTreeMap::new() }
+        Self {
+            nodes: BTreeMap::new(),
+        }
     }
 
     pub fn register(&mut self, record: NodeRecord) -> Result<(), NodeRegistryError> {

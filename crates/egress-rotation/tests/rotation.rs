@@ -6,7 +6,11 @@ use egress_rotation::{
 fn round_robin_rotates_and_wraps() {
     let policy = RoundRobinRotation::new();
     let pool = RotationPool {
-        candidates: vec!["egress-a".to_string(), "egress-b".to_string(), "egress-c".to_string()],
+        candidates: vec![
+            "egress-a".to_string(),
+            "egress-b".to_string(),
+            "egress-c".to_string(),
+        ],
     };
 
     let d1 = policy.select(&pool).unwrap();

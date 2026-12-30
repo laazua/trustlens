@@ -1,6 +1,6 @@
 mod common;
 
-use common::{send_http_proxy_get, FakeEgress, MockHttpTarget};
+use common::{FakeEgress, MockHttpTarget, send_http_proxy_get};
 use egress_geo_policy::{GeoNode, GeoRule};
 use gateway_entry::{EgressBinding, GatewayEntry, GeoFilterConfig, RoutedGatewayEntryConfig};
 use std::collections::HashMap;
@@ -27,10 +27,21 @@ fn base_cfg() -> RoutedGatewayEntryConfig {
 
 fn geo_cfg() -> GeoFilterConfig {
     GeoFilterConfig {
-        rule: GeoRule { country_code: "US".to_string(), region: None },
+        rule: GeoRule {
+            country_code: "US".to_string(),
+            region: None,
+        },
         nodes: vec![
-            GeoNode { id: "us-egress".to_string(), country_code: "US".to_string(), region: None },
-            GeoNode { id: "jp-egress".to_string(), country_code: "JP".to_string(), region: None },
+            GeoNode {
+                id: "us-egress".to_string(),
+                country_code: "US".to_string(),
+                region: None,
+            },
+            GeoNode {
+                id: "jp-egress".to_string(),
+                country_code: "JP".to_string(),
+                region: None,
+            },
         ],
     }
 }
@@ -46,7 +57,11 @@ async fn geo_filter_selects_matching_egress() {
     let mut cfg = base_cfg();
     // primary is us-egress but make selector prefer order reversed by failover+primary; geo should still allow only US
     cfg.geo_filter = Some(geo_cfg());
-    let mut entry = GatewayEntry::new(cfg, HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)])).unwrap();
+    let mut entry = GatewayEntry::new(
+        cfg,
+        HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)]),
+    )
+    .unwrap();
     entry.start().await.unwrap();
 
     let out = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
@@ -66,13 +81,28 @@ async fn geo_filter_no_match_fails_closed() {
 
     let mut cfg = base_cfg();
     cfg.geo_filter = Some(GeoFilterConfig {
-        rule: GeoRule { country_code: "DE".to_string(), region: None },
+        rule: GeoRule {
+            country_code: "DE".to_string(),
+            region: None,
+        },
         nodes: vec![
-            GeoNode { id: "us-egress".to_string(), country_code: "US".to_string(), region: None },
-            GeoNode { id: "jp-egress".to_string(), country_code: "JP".to_string(), region: None },
+            GeoNode {
+                id: "us-egress".to_string(),
+                country_code: "US".to_string(),
+                region: None,
+            },
+            GeoNode {
+                id: "jp-egress".to_string(),
+                country_code: "JP".to_string(),
+                region: None,
+            },
         ],
     });
-    let mut entry = GatewayEntry::new(cfg, HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)])).unwrap();
+    let mut entry = GatewayEntry::new(
+        cfg,
+        HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)]),
+    )
+    .unwrap();
     entry.start().await.unwrap();
 
     let out = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
@@ -90,7 +120,11 @@ async fn no_geo_filter_keeps_default_behavior() {
     let us_calls = us.calls.clone();
 
     let cfg = base_cfg(); // no geo_filter
-    let mut entry = GatewayEntry::new(cfg, HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)])).unwrap();
+    let mut entry = GatewayEntry::new(
+        cfg,
+        HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)]),
+    )
+    .unwrap();
     entry.start().await.unwrap();
 
     let out = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");

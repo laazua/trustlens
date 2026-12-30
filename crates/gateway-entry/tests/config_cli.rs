@@ -1,14 +1,22 @@
 mod common;
 
-use common::{send_http_proxy_get, FakeEgress, MockHttpTarget};
-use gateway_entry::config::{GatewayConfig, ConfigError};
+use common::{FakeEgress, MockHttpTarget, send_http_proxy_get};
 use gateway_entry::GatewayEntry;
+use gateway_entry::config::{ConfigError, GatewayConfig};
 use std::collections::HashMap;
 use std::io::Write;
 
 fn write_temp(name: &str, content: &str) -> std::path::PathBuf {
     let mut p = std::env::temp_dir();
-    p.push(format!("trustlens_{}_{}_{}", name, std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    p.push(format!(
+        "trustlens_{}_{}_{}",
+        name,
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
     std::fs::create_dir_all(&p).unwrap();
     let file = p.join("config.toml");
     let mut f = std::fs::File::create(&file).unwrap();
@@ -38,12 +46,17 @@ fn loads_minimal_valid_config() {
     assert_eq!(cfg.listen_addr, "127.0.0.1:8080");
     assert_eq!(cfg.egresses.len(), 1);
     assert_eq!(cfg.egresses[0].id, "egress-1");
-    assert_eq!(cfg.policy.default_egress_binding_id.as_deref(), Some("egress-1"));
+    assert_eq!(
+        cfg.policy.default_egress_binding_id.as_deref(),
+        Some("egress-1")
+    );
 }
 
 #[test]
 fn rejects_missing_listen_addr() {
-    let path = write_temp("missing", r#"
+    let path = write_temp(
+        "missing",
+        r#"
 [[egresses]]
 id = "egress-1"
 kind = "http_proxy"
@@ -51,7 +64,8 @@ endpoint = "http://127.0.0.1:3128"
 
 [policy]
 default_egress_binding_id = "egress-1"
-"#);
+"#,
+    );
     let err = GatewayConfig::load(&path).unwrap_err();
     match err {
         ConfigError::Parse { .. } | ConfigError::Invalid { .. } => {}
@@ -61,13 +75,16 @@ default_egress_binding_id = "egress-1"
 
 #[test]
 fn rejects_empty_egresses() {
-    let path = write_temp("empty", r#"
+    let path = write_temp(
+        "empty",
+        r#"
 listen_addr = "127.0.0.1:8080"
 egresses = []
 
 [policy]
 default_egress_binding_id = "egress-1"
-"#);
+"#,
+    );
     let err = GatewayConfig::load(&path).unwrap_err();
     match err {
         ConfigError::Invalid { field, .. } => assert_eq!(field, "egresses"),
@@ -77,7 +94,9 @@ default_egress_binding_id = "egress-1"
 
 #[test]
 fn rejects_invalid_kind() {
-    let path = write_temp("kind", r#"
+    let path = write_temp(
+        "kind",
+        r#"
 listen_addr = "127.0.0.1:8080"
 
 [[egresses]]
@@ -87,7 +106,8 @@ endpoint = "http://127.0.0.1:3128"
 
 [policy]
 default_egress_binding_id = "egress-1"
-"#);
+"#,
+    );
     let err = GatewayConfig::load(&path).unwrap_err();
     match err {
         ConfigError::Invalid { field, .. } => assert!(field.contains("kind")),
@@ -112,7 +132,10 @@ fn builds_runtime_config() {
     assert_eq!(routed.listen_addr, "127.0.0.1:8080");
     assert_eq!(routed.egresses.len(), 1);
     assert!(connectors.contains_key("egress-1"));
-    assert_eq!(routed.policy.default_egress_binding_id.as_deref(), Some("egress-1"));
+    assert_eq!(
+        routed.policy.default_egress_binding_id.as_deref(),
+        Some("egress-1")
+    );
 }
 
 use std::process::Command;
@@ -140,7 +163,10 @@ fn cli_run_missing_config_arg_fails() {
 
 #[test]
 fn cli_run_missing_file_fails() {
-    let out = bin().args(["run", "--config", "/no/such/config.toml"]).output().unwrap();
+    let out = bin()
+        .args(["run", "--config", "/no/such/config.toml"])
+        .output()
+        .unwrap();
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("config error"));
@@ -181,7 +207,8 @@ default_egress_binding_id = "egress-1"
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_allowlist_allows_match_and_rejects_miss() {
     let target = MockHttpTarget::start("ok-allow");
-    let toml = format!(r#"
+    let toml = format!(
+        r#"
 listen_addr = "127.0.0.1:0"
 
 [[egresses]]
@@ -195,13 +222,15 @@ default_egress_binding_id = "egress-1"
 
 [allowlist]
 rules = [{{ pattern = "allowed.example.com" }}]
-"#);
+"#
+    );
     let path = write_temp("allow", &toml);
     let cfg = GatewayConfig::load(&path).unwrap();
     let (routed, _) = cfg.into_runtime().unwrap();
     let egress = FakeEgress::ok_to("egress-1", target.addr());
     let calls = egress.calls.clone();
-    let mut entry = GatewayEntry::new(routed, HashMap::from([("egress-1".to_string(), egress)])).unwrap();
+    let mut entry =
+        GatewayEntry::new(routed, HashMap::from([("egress-1".to_string(), egress)])).unwrap();
     entry.start().await.unwrap();
 
     let ok = send_http_proxy_get(&entry.status().listen_addr, "allowed.example.com", "/");
@@ -231,7 +260,10 @@ rules = []
 "#;
     let path = write_temp("allowbad", toml);
     let err = GatewayConfig::load(&path).unwrap_err();
-    match err { ConfigError::Invalid { field, .. } => assert!(field.contains("allowlist")), other => panic!("{other:?}") }
+    match err {
+        ConfigError::Invalid { field, .. } => assert!(field.contains("allowlist")),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -269,7 +301,14 @@ primary = ["secondary"]
     let secondary = FakeEgress::ok_to("secondary", target.addr());
     let p_calls = primary.calls.clone();
     let s_calls = secondary.calls.clone();
-    let mut entry = GatewayEntry::new(routed, HashMap::from([("primary".to_string(), primary), ("secondary".to_string(), secondary)])).unwrap();
+    let mut entry = GatewayEntry::new(
+        routed,
+        HashMap::from([
+            ("primary".to_string(), primary),
+            ("secondary".to_string(), secondary),
+        ]),
+    )
+    .unwrap();
     entry.start().await.unwrap();
 
     let out1 = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
@@ -298,7 +337,10 @@ default_egress_binding_id = "egress-1"
 "#;
     let path = write_temp("badsel", toml);
     let err = GatewayConfig::load(&path).unwrap_err();
-    match err { ConfigError::Invalid { field, .. } => assert_eq!(field, "candidate_selector"), other => panic!("{other:?}") }
+    match err {
+        ConfigError::Invalid { field, .. } => assert_eq!(field, "candidate_selector"),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -343,7 +385,11 @@ country_code = "JP"
     let jp = FakeEgress::ok_to("jp-egress", target.addr());
     let us_calls = us.calls.clone();
     let jp_calls = jp.calls.clone();
-    let mut entry = GatewayEntry::new(routed, HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)])).unwrap();
+    let mut entry = GatewayEntry::new(
+        routed,
+        HashMap::from([("us-egress".to_string(), us), ("jp-egress".to_string(), jp)]),
+    )
+    .unwrap();
     entry.start().await.unwrap();
 
     let out = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");
@@ -375,7 +421,10 @@ country_code = "US"
 "#;
     let path = write_temp("geobad", toml);
     let err = GatewayConfig::load(&path).unwrap_err();
-    match err { ConfigError::Invalid { field, .. } => assert!(field.contains("geo_filter.nodes")), other => panic!("{other:?}") }
+    match err {
+        ConfigError::Invalid { field, .. } => assert!(field.contains("geo_filter.nodes")),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -405,7 +454,8 @@ country_code = "US"
     let (routed, _) = cfg.into_runtime().unwrap();
     let us = FakeEgress::ok_to("us-egress", target.addr());
     let us_calls = us.calls.clone();
-    let mut entry = GatewayEntry::new(routed, HashMap::from([("us-egress".to_string(), us)])).unwrap();
+    let mut entry =
+        GatewayEntry::new(routed, HashMap::from([("us-egress".to_string(), us)])).unwrap();
     entry.start().await.unwrap();
 
     let out = send_http_proxy_get(&entry.status().listen_addr, "example.com", "/");

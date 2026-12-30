@@ -13,8 +13,16 @@ async fn concurrent_sessions_do_not_crosstalk() {
     // route by domain to different connectors/targets
     let policy = domain_egress_policy::DomainEgressPolicy {
         rules: vec![
-            domain_egress_policy::DomainEgressRule { id: "r-a".into(), pattern: "a.example".into(), egress_binding_id: "eg-a".into() },
-            domain_egress_policy::DomainEgressRule { id: "r-b".into(), pattern: "b.example".into(), egress_binding_id: "eg-b".into() },
+            domain_egress_policy::DomainEgressRule {
+                id: "r-a".into(),
+                pattern: "a.example".into(),
+                egress_binding_id: "eg-a".into(),
+            },
+            domain_egress_policy::DomainEgressRule {
+                id: "r-b".into(),
+                pattern: "b.example".into(),
+                egress_binding_id: "eg-b".into(),
+            },
         ],
         default_egress_binding_id: None,
     };
@@ -27,8 +35,14 @@ async fn concurrent_sessions_do_not_crosstalk() {
         ],
     );
     let mut connectors = HashMap::new();
-    connectors.insert("eg-a".to_string(), FakeEgress::ok_to("eg-a", target_a.addr()));
-    connectors.insert("eg-b".to_string(), FakeEgress::ok_to("eg-b", target_b.addr()));
+    connectors.insert(
+        "eg-a".to_string(),
+        FakeEgress::ok_to("eg-a", target_a.addr()),
+    );
+    connectors.insert(
+        "eg-b".to_string(),
+        FakeEgress::ok_to("eg-b", target_b.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
@@ -36,7 +50,11 @@ async fn concurrent_sessions_do_not_crosstalk() {
     let mut handles = vec![];
     for i in 0..10 {
         let addr = addr.clone();
-        let (host, expected, wrong) = if i % 2 == 0 { ("a.example", "from-a", "from-b") } else { ("b.example", "from-b", "from-a") };
+        let (host, expected, wrong) = if i % 2 == 0 {
+            ("a.example", "from-a", "from-b")
+        } else {
+            ("b.example", "from-b", "from-a")
+        };
         handles.push(std::thread::spawn(move || {
             let out = send_http_proxy_get(&addr, host, "/s");
             (out, expected, wrong)
@@ -57,8 +75,16 @@ async fn sequential_sessions_do_not_reuse_previous_context() {
     let target_b = MockHttpTarget::start("from-b");
     let policy = domain_egress_policy::DomainEgressPolicy {
         rules: vec![
-            domain_egress_policy::DomainEgressRule { id: "r-a".into(), pattern: "a.example".into(), egress_binding_id: "eg-a".into() },
-            domain_egress_policy::DomainEgressRule { id: "r-b".into(), pattern: "b.example".into(), egress_binding_id: "eg-b".into() },
+            domain_egress_policy::DomainEgressRule {
+                id: "r-a".into(),
+                pattern: "a.example".into(),
+                egress_binding_id: "eg-a".into(),
+            },
+            domain_egress_policy::DomainEgressRule {
+                id: "r-b".into(),
+                pattern: "b.example".into(),
+                egress_binding_id: "eg-b".into(),
+            },
         ],
         default_egress_binding_id: None,
     };
@@ -71,8 +97,14 @@ async fn sequential_sessions_do_not_reuse_previous_context() {
         ],
     );
     let mut connectors = HashMap::new();
-    connectors.insert("eg-a".to_string(), FakeEgress::ok_to("eg-a", target_a.addr()));
-    connectors.insert("eg-b".to_string(), FakeEgress::ok_to("eg-b", target_b.addr()));
+    connectors.insert(
+        "eg-a".to_string(),
+        FakeEgress::ok_to("eg-a", target_a.addr()),
+    );
+    connectors.insert(
+        "eg-b".to_string(),
+        FakeEgress::ok_to("eg-b", target_b.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
@@ -93,8 +125,16 @@ async fn failing_session_does_not_pollute_other_sessions() {
     let target_b = MockHttpTarget::start("from-b");
     let policy = domain_egress_policy::DomainEgressPolicy {
         rules: vec![
-            domain_egress_policy::DomainEgressRule { id: "r-a".into(), pattern: "a.example".into(), egress_binding_id: "eg-a".into() },
-            domain_egress_policy::DomainEgressRule { id: "r-b".into(), pattern: "b.example".into(), egress_binding_id: "eg-b".into() },
+            domain_egress_policy::DomainEgressRule {
+                id: "r-a".into(),
+                pattern: "a.example".into(),
+                egress_binding_id: "eg-a".into(),
+            },
+            domain_egress_policy::DomainEgressRule {
+                id: "r-b".into(),
+                pattern: "b.example".into(),
+                egress_binding_id: "eg-b".into(),
+            },
         ],
         default_egress_binding_id: None,
     };
@@ -108,7 +148,10 @@ async fn failing_session_does_not_pollute_other_sessions() {
     );
     let mut connectors = HashMap::new();
     connectors.insert("eg-a".to_string(), FakeEgress::failing("eg-a"));
-    connectors.insert("eg-b".to_string(), FakeEgress::ok_to("eg-b", target_b.addr()));
+    connectors.insert(
+        "eg-b".to_string(),
+        FakeEgress::ok_to("eg-b", target_b.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
@@ -137,7 +180,10 @@ async fn session_close_allows_new_independent_session() {
         vec![EgressBinding::http_proxy("egress-1", "http://127.0.0.1:1")],
     );
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
@@ -165,7 +211,10 @@ async fn over_limit_session_is_rejected_fail_closed() {
     );
     cfg.max_connections = 1;
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
@@ -179,7 +228,10 @@ async fn over_limit_session_is_rejected_fail_closed() {
 
     // second session should be rejected
     let out = send_http_proxy_get(&addr, "example.com", "/second");
-    assert!(out.contains("503") || out.to_lowercase().contains("service unavailable"), "over-limit must be rejected: {out}");
+    assert!(
+        out.contains("503") || out.to_lowercase().contains("service unavailable"),
+        "over-limit must be rejected: {out}"
+    );
 
     drop(hold);
     entry.stop().await.unwrap();

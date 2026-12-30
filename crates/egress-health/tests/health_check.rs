@@ -1,5 +1,5 @@
-use egress_health::{EgressHealthProbe, EgressHealthStatus, HealthChecker};
 use egress_health::probe::ProbeFuture;
+use egress_health::{EgressHealthProbe, EgressHealthStatus, HealthChecker};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -10,14 +10,24 @@ struct FakeProbe {
 impl FakeProbe {
     fn new(map: Vec<(&str, Result<(), String>)>) -> Self {
         let mut m = HashMap::new();
-        for (k, v) in map { m.insert(k.to_string(), v); }
-        Self { results: Mutex::new(m) }
+        for (k, v) in map {
+            m.insert(k.to_string(), v);
+        }
+        Self {
+            results: Mutex::new(m),
+        }
     }
 }
 
 impl EgressHealthProbe for FakeProbe {
     fn probe(&self, egress_id: &str) -> ProbeFuture<'_> {
-        let r = self.results.lock().unwrap().get(egress_id).cloned().unwrap_or(Err("unknown egress".to_string()));
+        let r = self
+            .results
+            .lock()
+            .unwrap()
+            .get(egress_id)
+            .cloned()
+            .unwrap_or(Err("unknown egress".to_string()));
         Box::pin(async move { r })
     }
 }
@@ -61,9 +71,10 @@ async fn unknown_then_last_result_and_multi_egress_isolated() {
 
 #[tokio::test]
 async fn failure_reason_does_not_leak_sensitive_info() {
-    let checker = HealthChecker::new(FakeProbe::new(vec![
-        ("eg-a", Err("authorization: Bearer secret-token password=123".to_string())),
-    ]));
+    let checker = HealthChecker::new(FakeProbe::new(vec![(
+        "eg-a",
+        Err("authorization: Bearer secret-token password=123".to_string()),
+    )]));
 
     let r = checker.check("eg-a").await;
     assert_eq!(r.status, EgressHealthStatus::Unhealthy);

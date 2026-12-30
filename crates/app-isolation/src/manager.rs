@@ -1,5 +1,7 @@
 use crate::error::{ChannelConfigError, ChannelRuntimeError};
-use crate::model::{AppIsolationConfig, ApplicationIsolationChannelConfig, ChannelRuntimeState, ChannelState};
+use crate::model::{
+    AppIsolationConfig, ApplicationIsolationChannelConfig, ChannelRuntimeState, ChannelState,
+};
 use crate::validate::validate_config;
 use gateway_entry::{EgressConnector, GatewayEntry, RoutedGatewayEntryConfig};
 use std::collections::HashMap;
@@ -73,15 +75,21 @@ impl<C: EgressConnector + 'static> AppIsolationManager<C> {
     }
 
     pub fn listen_addr(&self, channel_id: &str) -> Option<String> {
-        self.channels.iter().find(|c| c.channel_id == channel_id).map(|c| c.entry.status().listen_addr)
+        self.channels
+            .iter()
+            .find(|c| c.channel_id == channel_id)
+            .map(|c| c.entry.status().listen_addr)
     }
 
     pub async fn stop(&mut self) -> Result<(), ChannelRuntimeError> {
         for ch in &mut self.channels {
-            ch.entry.stop().await.map_err(|e| ChannelRuntimeError::StopFailed {
-                channel_id: ch.channel_id.clone(),
-                reason: e.to_string(),
-            })?;
+            ch.entry
+                .stop()
+                .await
+                .map_err(|e| ChannelRuntimeError::StopFailed {
+                    channel_id: ch.channel_id.clone(),
+                    reason: e.to_string(),
+                })?;
         }
         Ok(())
     }
@@ -112,5 +120,8 @@ fn map_state(state: gateway_entry::EntryState) -> ChannelState {
 
 #[allow(dead_code)]
 fn _config_err(e: ChannelConfigError) -> ChannelRuntimeError {
-    ChannelRuntimeError::StartFailed { channel_id: "<config>".to_string(), reason: e.to_string() }
+    ChannelRuntimeError::StartFailed {
+        channel_id: "<config>".to_string(),
+        reason: e.to_string(),
+    }
 }

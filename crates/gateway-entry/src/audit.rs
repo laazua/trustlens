@@ -19,7 +19,12 @@ pub struct EgressAuditRecord {
 }
 
 impl EgressAuditRecord {
-    pub fn new(domain: impl Into<String>, outcome: AuditOutcome, reason: impl Into<String>, egress_id: Option<String>) -> Self {
+    pub fn new(
+        domain: impl Into<String>,
+        outcome: AuditOutcome,
+        reason: impl Into<String>,
+        egress_id: Option<String>,
+    ) -> Self {
         let ts_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()

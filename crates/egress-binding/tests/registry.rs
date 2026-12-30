@@ -41,15 +41,24 @@ fn rejects_invalid_and_duplicate_records() {
     let mut bad = sample("node-a", "203.0.113.10");
     bad.endpoint = "   ".to_string();
     let err = reg.register(bad).unwrap_err();
-    assert!(matches!(err, NodeRegistryError::InvalidField { ref field, .. } if field == "endpoint"));
+    assert!(
+        matches!(err, NodeRegistryError::InvalidField { ref field, .. } if field == "endpoint")
+    );
 
     let mut bad = sample("node-a", "not-an-ip");
     let err = reg.register(bad).unwrap_err();
-    assert!(matches!(err, NodeRegistryError::InvalidField { ref field, .. } if field == "egress_ip"));
+    assert!(
+        matches!(err, NodeRegistryError::InvalidField { ref field, .. } if field == "egress_ip")
+    );
 
     reg.register(sample("node-a", "203.0.113.10")).unwrap();
     let err = reg.register(sample("node-a", "203.0.113.11")).unwrap_err();
-    assert_eq!(err, NodeRegistryError::DuplicateId { id: "node-a".to_string() });
+    assert_eq!(
+        err,
+        NodeRegistryError::DuplicateId {
+            id: "node-a".to_string()
+        }
+    );
     // no silent overwrite
     assert_eq!(reg.get("node-a").unwrap().egress_ip, "203.0.113.10");
 }
@@ -63,12 +72,21 @@ fn updates_status_and_reports_missing_node() {
     assert_eq!(reg.get("node-a").unwrap().status, NodeStatus::Disabled);
 
     let err = reg.set_status("missing", NodeStatus::Disabled).unwrap_err();
-    assert_eq!(err, NodeRegistryError::NotFound { id: "missing".to_string() });
+    assert_eq!(
+        err,
+        NodeRegistryError::NotFound {
+            id: "missing".to_string()
+        }
+    );
 
     let err = reg.get("missing").unwrap_err();
-    assert_eq!(err, NodeRegistryError::NotFound { id: "missing".to_string() });
+    assert_eq!(
+        err,
+        NodeRegistryError::NotFound {
+            id: "missing".to_string()
+        }
+    );
 }
-
 
 #[test]
 fn stores_optional_geo_metadata() {
@@ -84,5 +102,7 @@ fn stores_optional_geo_metadata() {
     let mut bad = sample("node-bad", "203.0.113.11");
     bad.country_code = Some("USA".to_string());
     let err = reg.register(bad).unwrap_err();
-    assert!(matches!(err, NodeRegistryError::InvalidField { ref field, .. } if field == "country_code"));
+    assert!(
+        matches!(err, NodeRegistryError::InvalidField { ref field, .. } if field == "country_code")
+    );
 }

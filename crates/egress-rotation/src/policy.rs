@@ -28,7 +28,9 @@ pub struct RoundRobinRotation {
 
 impl RoundRobinRotation {
     pub fn new() -> Self {
-        Self { cursor: AtomicUsize::new(0) }
+        Self {
+            cursor: AtomicUsize::new(0),
+        }
     }
 }
 

@@ -15,7 +15,10 @@ pub fn validate_policy(policy: &DomainEgressPolicy) -> Result<(), DomainPolicyCo
             return Err(invalid("rules[].id", "must not be empty"));
         }
         if !seen_ids.insert(rule.id.clone()) {
-            return Err(invalid("rules[].id", &format!("duplicate rule id `{}`", rule.id)));
+            return Err(invalid(
+                "rules[].id",
+                &format!("duplicate rule id `{}`", rule.id),
+            ));
         }
         if rule.egress_binding_id.trim().is_empty() {
             return Err(invalid("rules[].egress_binding_id", "must not be empty"));
@@ -70,14 +73,21 @@ pub fn normalize_pattern(input: &str) -> Result<NormalizedPattern, String> {
         return Err("must be a domain pattern, not URL/host:port".to_string());
     }
     if let Some(suffix) = raw.strip_prefix("*.") {
-        if suffix.is_empty() || suffix.starts_with('.') || suffix.contains('*') || suffix.contains("..") {
+        if suffix.is_empty()
+            || suffix.starts_with('.')
+            || suffix.contains('*')
+            || suffix.contains("..")
+        {
             return Err("invalid wildcard pattern".to_string());
         }
         if !is_valid_domain_labels(suffix) {
             return Err("invalid wildcard pattern".to_string());
         }
         let labels = suffix.split('.').count();
-        return Ok(NormalizedPattern::SuffixWildcard { suffix: suffix.to_string(), labels });
+        return Ok(NormalizedPattern::SuffixWildcard {
+            suffix: suffix.to_string(),
+            labels,
+        });
     }
     if raw.contains('*') {
         return Err("unsupported wildcard pattern".to_string());

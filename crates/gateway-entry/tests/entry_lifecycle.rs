@@ -1,17 +1,25 @@
 mod common;
 
 use common::{FakeEgress, MockHttpTarget};
+use egress_binding as eb;
 use gateway_entry::{
-    EgressBinding, EntryError, EntryState, GatewayEntry, GatewayEntryConfig, RoutedGatewayEntryConfig,
+    EgressBinding, EntryError, EntryState, GatewayEntry, GatewayEntryConfig,
+    RoutedGatewayEntryConfig,
 };
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
-use egress_binding as eb;
 
-fn routed_single(listen: &str, egress_id: &str, endpoint: &str) -> (RoutedGatewayEntryConfig, HashMap<String, FakeEgress>) {
-    let cfg = RoutedGatewayEntryConfig::single_egress(listen, EgressBinding::http_proxy(egress_id, endpoint));
+fn routed_single(
+    listen: &str,
+    egress_id: &str,
+    endpoint: &str,
+) -> (RoutedGatewayEntryConfig, HashMap<String, FakeEgress>) {
+    let cfg = RoutedGatewayEntryConfig::single_egress(
+        listen,
+        EgressBinding::http_proxy(egress_id, endpoint),
+    );
     let mut connectors = HashMap::new();
     connectors.insert(egress_id.to_string(), FakeEgress::ok(egress_id));
     (cfg, connectors)
@@ -169,7 +177,8 @@ async fn stop_marks_stopped_and_refuses_new_connections() {
 async fn max_connections_limits_new_connections() {
     let target = MockHttpTarget::start("ok");
     let upstream = target.addr();
-    let (mut cfg, connectors) = routed_single("127.0.0.1:0", "egress-1", &format!("http://{upstream}"));
+    let (mut cfg, connectors) =
+        routed_single("127.0.0.1:0", "egress-1", &format!("http://{upstream}"));
     cfg.max_connections = 1;
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();

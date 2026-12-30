@@ -16,11 +16,18 @@ pub struct GatewayEntry<C: EgressConnector + 'static> {
 }
 
 impl<C: EgressConnector + 'static> GatewayEntry<C> {
-    pub fn new(config: RoutedGatewayEntryConfig, connectors: HashMap<String, C>) -> Result<Self, EntryError> {
+    pub fn new(
+        config: RoutedGatewayEntryConfig,
+        connectors: HashMap<String, C>,
+    ) -> Result<Self, EntryError> {
         Self::with_audit_sink(config, connectors, Arc::new(NoopAuditSink))
     }
 
-    pub fn with_audit_sink(config: RoutedGatewayEntryConfig, connectors: HashMap<String, C>, audit: Arc<dyn AuditSink>) -> Result<Self, EntryError> {
+    pub fn with_audit_sink(
+        config: RoutedGatewayEntryConfig,
+        connectors: HashMap<String, C>,
+        audit: Arc<dyn AuditSink>,
+    ) -> Result<Self, EntryError> {
         validate_routed_config(&config)?;
         validate_connector_coverage(&config, &connectors)?;
         let egress_id = config
@@ -34,7 +41,10 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
             egress_id,
             last_error: None,
         };
-        let connectors = connectors.into_iter().map(|(k, v)| (k, Arc::new(v))).collect();
+        let connectors = connectors
+            .into_iter()
+            .map(|(k, v)| (k, Arc::new(v)))
+            .collect();
         Ok(Self {
             config,
             connectors: Arc::new(connectors),
@@ -46,7 +56,10 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
     }
 
     pub async fn start(&mut self) -> Result<(), EntryError> {
-        if matches!(self.status().state, EntryState::Running | EntryState::Starting) {
+        if matches!(
+            self.status().state,
+            EntryState::Running | EntryState::Starting
+        ) {
             return Err(EntryError::StartFailed {
                 reason: "already running".to_string(),
             });
@@ -56,7 +69,9 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
         for e in &self.config.egresses {
             if !self.connectors.contains_key(&e.id) {
                 self.set_state(EntryState::Failed, Some("missing connector".to_string()));
-                return Err(EntryError::StartFailed { reason: format!("missing connector for egress id `{}`", e.id) });
+                return Err(EntryError::StartFailed {
+                    reason: format!("missing connector for egress id `{}`", e.id),
+                });
             }
         }
         self.set_state(EntryState::Starting, None);

@@ -1,6 +1,4 @@
-use domain_egress_policy::{
-    DomainEgressPolicy, DomainEgressRule, DomainPolicyResolver, MatchKind,
-};
+use domain_egress_policy::{DomainEgressPolicy, DomainEgressRule, DomainPolicyResolver, MatchKind};
 
 fn rule(id: &str, pattern: &str, egress: &str) -> DomainEgressRule {
     DomainEgressRule {

@@ -7,6 +7,9 @@ pub mod validate;
 
 pub use allowlist::{AllowlistDecision, AllowlistRule, TargetAllowlist};
 pub use error::{DomainPolicyConfigError, DomainResolutionError};
-pub use model::{DomainEgressPolicy, DomainEgressRule, EgressResolution, MatchKind, SelectionRequest, SelectionResult};
-pub use selector::EgressSelector;
+pub use model::{
+    DomainEgressPolicy, DomainEgressRule, EgressResolution, MatchKind, SelectionRequest,
+    SelectionResult,
+};
 pub use resolver::DomainPolicyResolver;
+pub use selector::EgressSelector;

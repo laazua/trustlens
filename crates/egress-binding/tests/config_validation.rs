@@ -104,7 +104,11 @@ fn rejects_missing_port() {
 #[test]
 fn rejects_embedded_credentials_without_echoing_secret() {
     let cfg = EgressBindingsConfig {
-        bindings: vec![http_binding("eg-1", "http://user:pass@127.0.0.1:8081", true)],
+        bindings: vec![http_binding(
+            "eg-1",
+            "http://user:pass@127.0.0.1:8081",
+            true,
+        )],
     };
     let err = cfg.validate().unwrap_err();
     let msg = err.to_string();

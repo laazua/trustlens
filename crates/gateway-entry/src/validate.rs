@@ -1,4 +1,6 @@
-use crate::model::{EgressKind, EntryError, GatewayEntryConfig, RoutedGatewayEntryConfig, map_binding_config_error};
+use crate::model::{
+    EgressKind, EntryError, GatewayEntryConfig, RoutedGatewayEntryConfig, map_binding_config_error,
+};
 use std::collections::HashSet;
 
 pub fn validate_config(cfg: &GatewayEntryConfig) -> Result<(), EntryError> {
@@ -23,7 +25,10 @@ pub fn validate_routed_config(cfg: &RoutedGatewayEntryConfig) -> Result<(), Entr
     for e in &cfg.egresses {
         validate_egress(e)?;
         if !seen.insert(e.id.clone()) {
-            return Err(invalid("egress.id", &format!("duplicate egress id `{}`", e.id)));
+            return Err(invalid(
+                "egress.id",
+                &format!("duplicate egress id `{}`", e.id),
+            ));
         }
     }
 
@@ -38,7 +43,10 @@ pub fn validate_routed_config(cfg: &RoutedGatewayEntryConfig) -> Result<(), Entr
         if !ids.contains(rule.egress_binding_id.as_str()) {
             return Err(invalid(
                 "policy.rules[].egress_binding_id",
-                &format!("referenced egress id `{}` not found", rule.egress_binding_id),
+                &format!(
+                    "referenced egress id `{}` not found",
+                    rule.egress_binding_id
+                ),
             ));
         }
     }
@@ -102,9 +110,10 @@ fn map_policy_config_error(err: domain_egress_policy::DomainPolicyConfigError) -
         domain_egress_policy::DomainPolicyConfigError::InvalidField { field, reason } => {
             invalid(&format!("policy.{field}"), &reason)
         }
-        domain_egress_policy::DomainPolicyConfigError::DuplicatePattern { pattern } => {
-            invalid("policy.rules[].pattern", &format!("duplicate pattern `{pattern}`"))
-        }
+        domain_egress_policy::DomainPolicyConfigError::DuplicatePattern { pattern } => invalid(
+            "policy.rules[].pattern",
+            &format!("duplicate pattern `{pattern}`"),
+        ),
     }
 }
 
@@ -161,7 +170,9 @@ mod tests {
         let mut cfg = valid_cfg();
         cfg.egress.endpoint = "socks5://127.0.0.1:1080".into();
         let err = validate_config(&cfg).unwrap_err();
-        assert!(matches!(err, EntryError::InvalidConfig { field, .. } if field == "egress.endpoint"));
+        assert!(
+            matches!(err, EntryError::InvalidConfig { field, .. } if field == "egress.endpoint")
+        );
     }
 
     #[test]
@@ -169,7 +180,9 @@ mod tests {
         let mut cfg = valid_cfg();
         cfg.egress.endpoint = "http://127.0.0.1".into();
         let err = validate_config(&cfg).unwrap_err();
-        assert!(matches!(err, EntryError::InvalidConfig { field, .. } if field == "egress.endpoint"));
+        assert!(
+            matches!(err, EntryError::InvalidConfig { field, .. } if field == "egress.endpoint")
+        );
     }
 
     #[test]
@@ -177,7 +190,9 @@ mod tests {
         let mut cfg = valid_cfg();
         cfg.egress.endpoint = "http://u:p@127.0.0.1:8081".into();
         let err = validate_config(&cfg).unwrap_err();
-        assert!(matches!(err, EntryError::InvalidConfig { field, .. } if field == "egress.endpoint"));
+        assert!(
+            matches!(err, EntryError::InvalidConfig { field, .. } if field == "egress.endpoint")
+        );
     }
 
     #[test]
@@ -185,6 +200,8 @@ mod tests {
         let mut cfg = valid_cfg();
         cfg.max_connections = 0;
         let err = validate_config(&cfg).unwrap_err();
-        assert!(matches!(err, EntryError::InvalidConfig { field, .. } if field == "max_connections"));
+        assert!(
+            matches!(err, EntryError::InvalidConfig { field, .. } if field == "max_connections")
+        );
     }
 }

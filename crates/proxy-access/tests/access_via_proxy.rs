@@ -16,7 +16,11 @@ fn fetches_https_target_through_proxy() {
 
     let hits = proxy.hits.lock().unwrap();
     assert!(!hits.is_empty(), "proxy should be hit");
-    assert!(hits[0].starts_with("CONNECT localhost:"), "proxy should tunnel via CONNECT, got: {}", hits[0]);
+    assert!(
+        hits[0].starts_with("CONNECT localhost:"),
+        "proxy should tunnel via CONNECT, got: {}",
+        hits[0]
+    );
 
     let paths = target.seen_paths.lock().unwrap();
     assert_eq!(paths.as_slice(), ["/hello?name=trustlens"]);

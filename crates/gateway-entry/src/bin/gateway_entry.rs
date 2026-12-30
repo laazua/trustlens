@@ -1,9 +1,11 @@
-use gateway_entry::config::GatewayConfig;
 use gateway_entry::GatewayEntry;
+use gateway_entry::config::GatewayConfig;
 use std::env;
 
 fn print_help() {
-    println!("gateway-entry\n\nUSAGE:\n  gateway-entry run --config <path>\n  gateway-entry --help\n\nOPTIONS:\n  --config <path>   Path to TOML config file\n  --help            Show this help");
+    println!(
+        "gateway-entry\n\nUSAGE:\n  gateway-entry run --config <path>\n  gateway-entry --help\n\nOPTIONS:\n  --config <path>   Path to TOML config file\n  --help            Show this help"
+    );
 }
 
 #[tokio::main]
@@ -11,7 +13,9 @@ async fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() <= 1 || args.iter().any(|a| a == "--help" || a == "-h") {
         print_help();
-        if args.len() <= 1 { std::process::exit(2); }
+        if args.len() <= 1 {
+            std::process::exit(2);
+        }
         return;
     }
     match args.get(1).map(|s| s.as_str()) {

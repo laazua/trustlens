@@ -1,6 +1,6 @@
 mod common;
 
-use common::{send_http_proxy_get, MockHttpTarget};
+use common::{MockHttpTarget, send_http_proxy_get};
 use domain_egress_policy::{AllowlistRule, TargetAllowlist};
 use gateway_entry::{EgressBinding, GatewayEntry, RoutedGatewayEntryConfig};
 use std::collections::HashMap;
@@ -23,9 +23,14 @@ fn cfg_with_allowlist(allowlist: Option<TargetAllowlist>) -> RoutedGatewayEntryC
 async fn allowlisted_target_is_forwarded() {
     let target = MockHttpTarget::start("ok-allowed");
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), common::FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        common::FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let cfg = cfg_with_allowlist(Some(TargetAllowlist {
-        rules: vec![AllowlistRule { pattern: "allowed.example".to_string() }],
+        rules: vec![AllowlistRule {
+            pattern: "allowed.example".to_string(),
+        }],
     }));
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
@@ -41,9 +46,14 @@ async fn allowlisted_target_is_forwarded() {
 async fn non_allowlisted_target_is_denied_without_forwarding() {
     let target = MockHttpTarget::start("should-not-see");
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), common::FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        common::FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let cfg = cfg_with_allowlist(Some(TargetAllowlist {
-        rules: vec![AllowlistRule { pattern: "allowed.example".to_string() }],
+        rules: vec![AllowlistRule {
+            pattern: "allowed.example".to_string(),
+        }],
     }));
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
@@ -55,7 +65,11 @@ async fn non_allowlisted_target_is_denied_without_forwarding() {
 
     // target must not be hit
     std::thread::sleep(std::time::Duration::from_millis(100));
-    assert_eq!(target.requests.lock().unwrap().len(), 0, "must not forward to non-allowlisted target");
+    assert_eq!(
+        target.requests.lock().unwrap().len(),
+        0,
+        "must not forward to non-allowlisted target"
+    );
 
     entry.stop().await.unwrap();
 }
@@ -64,7 +78,10 @@ async fn non_allowlisted_target_is_denied_without_forwarding() {
 async fn empty_allowlist_denies_all() {
     let target = MockHttpTarget::start("nope");
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), common::FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        common::FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let cfg = cfg_with_allowlist(Some(TargetAllowlist { rules: vec![] }));
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
@@ -80,7 +97,10 @@ async fn empty_allowlist_denies_all() {
 async fn no_allowlist_config_keeps_existing_behavior() {
     let target = MockHttpTarget::start("ok-no-allowlist");
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), common::FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        common::FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let cfg = cfg_with_allowlist(None); // 未启用
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
@@ -96,9 +116,14 @@ async fn no_allowlist_config_keeps_existing_behavior() {
 async fn deny_reason_is_actionable_without_leaking_secrets() {
     let target = MockHttpTarget::start("nope");
     let mut connectors = HashMap::new();
-    connectors.insert("egress-1".to_string(), common::FakeEgress::ok_to("egress-1", target.addr()));
+    connectors.insert(
+        "egress-1".to_string(),
+        common::FakeEgress::ok_to("egress-1", target.addr()),
+    );
     let cfg = cfg_with_allowlist(Some(TargetAllowlist {
-        rules: vec![AllowlistRule { pattern: "allowed.example".to_string() }],
+        rules: vec![AllowlistRule {
+            pattern: "allowed.example".to_string(),
+        }],
     }));
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();

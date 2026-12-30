@@ -16,34 +16,68 @@ pub struct FakeEgress {
 
 impl FakeEgress {
     pub fn ok(id: &str) -> Self {
-        Self { id: id.to_string(), fail: false, calls: Arc::new(Mutex::new(Vec::new())), fixed_target: None }
+        Self {
+            id: id.to_string(),
+            fail: false,
+            calls: Arc::new(Mutex::new(Vec::new())),
+            fixed_target: None,
+        }
     }
     pub fn failing(id: &str) -> Self {
-        Self { id: id.to_string(), fail: true, calls: Arc::new(Mutex::new(Vec::new())), fixed_target: None }
+        Self {
+            id: id.to_string(),
+            fail: true,
+            calls: Arc::new(Mutex::new(Vec::new())),
+            fixed_target: None,
+        }
     }
     pub fn ok_to(id: &str, fixed_target: String) -> Self {
-        Self { id: id.to_string(), fail: false, calls: Arc::new(Mutex::new(Vec::new())), fixed_target: Some(fixed_target) }
+        Self {
+            id: id.to_string(),
+            fail: false,
+            calls: Arc::new(Mutex::new(Vec::new())),
+            fixed_target: Some(fixed_target),
+        }
     }
 }
 
 impl EgressConnector for FakeEgress {
-    fn connect(&self, target: &TargetAddr) -> impl std::future::Future<Output = Result<BoxedTunnel, ForwardingError>> + Send {
+    fn connect(
+        &self,
+        target: &TargetAddr,
+    ) -> impl std::future::Future<Output = Result<BoxedTunnel, ForwardingError>> + Send {
         let id = self.id.clone();
         let fail = self.fail;
         let calls = self.calls.clone();
         let target_s = target.to_string();
-        let dial = self.fixed_target.clone().unwrap_or_else(|| target_s.clone());
+        let dial = self
+            .fixed_target
+            .clone()
+            .unwrap_or_else(|| target_s.clone());
         async move {
             calls.lock().unwrap().push(target_s.clone());
             if fail {
-                return Err(ForwardingError::Egress { egress_id: id, reason: "egress unavailable".to_string() });
+                return Err(ForwardingError::Egress {
+                    egress_id: id,
+                    reason: "egress unavailable".to_string(),
+                });
             }
-            let std_stream = std::net::TcpStream::connect(&dial).map_err(|e| ForwardingError::Target {
-                target: dial.clone(),
-                reason: format!("connect failed: {e}"),
-            })?;
-            std_stream.set_nonblocking(true).map_err(|e| ForwardingError::Target { target: dial.clone(), reason: e.to_string() })?;
-            let stream = TokioTcpStream::from_std(std_stream).map_err(|e| ForwardingError::Target { target: dial.clone(), reason: e.to_string() })?;
+            let std_stream =
+                std::net::TcpStream::connect(&dial).map_err(|e| ForwardingError::Target {
+                    target: dial.clone(),
+                    reason: format!("connect failed: {e}"),
+                })?;
+            std_stream
+                .set_nonblocking(true)
+                .map_err(|e| ForwardingError::Target {
+                    target: dial.clone(),
+                    reason: e.to_string(),
+                })?;
+            let stream =
+                TokioTcpStream::from_std(std_stream).map_err(|e| ForwardingError::Target {
+                    target: dial.clone(),
+                    reason: e.to_string(),
+                })?;
             Ok(Box::new(stream) as BoxedTunnel)
         }
     }
@@ -83,13 +117,23 @@ impl MockHttpTarget {
                                 if n >= 4 && buf[..n].windows(4).any(|w| w == b"\r\n\r\n") {
                                     // try to read body if content-length present
                                     let head = String::from_utf8_lossy(&buf[..n]).to_string();
-                                    let cl = head.lines().skip(1).find_map(|l| {
-                                        let lower = l.to_ascii_lowercase();
-                                        if lower.starts_with("content-length:") {
-                                            l.split(':').nth(1)?.trim().parse::<usize>().ok()
-                                        } else { None }
-                                    }).unwrap_or(0);
-                                    let header_end = buf[..n].windows(4).position(|w| w == b"\r\n\r\n").map(|p| p + 4).unwrap_or(n);
+                                    let cl = head
+                                        .lines()
+                                        .skip(1)
+                                        .find_map(|l| {
+                                            let lower = l.to_ascii_lowercase();
+                                            if lower.starts_with("content-length:") {
+                                                l.split(':').nth(1)?.trim().parse::<usize>().ok()
+                                            } else {
+                                                None
+                                            }
+                                        })
+                                        .unwrap_or(0);
+                                    let header_end = buf[..n]
+                                        .windows(4)
+                                        .position(|w| w == b"\r\n\r\n")
+                                        .map(|p| p + 4)
+                                        .unwrap_or(n);
                                     let need = header_end + cl;
                                     while n < need && n < buf.len() {
                                         match stream.read(&mut buf[n..]) {
@@ -99,7 +143,9 @@ impl MockHttpTarget {
                                     }
                                     break;
                                 }
-                                if n >= buf.len() { break; }
+                                if n >= buf.len() {
+                                    break;
+                                }
                             }
                         }
                     }
@@ -111,13 +157,20 @@ impl MockHttpTarget {
                     }
                     let resp = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                        body.len(), body
+                        body.len(),
+                        body
                     );
                     let _ = stream.write_all(resp.as_bytes());
                 });
             }
         });
-        Self { host: "127.0.0.1".to_string(), port: addr.port(), hits, requests, _handle: handle }
+        Self {
+            host: "127.0.0.1".to_string(),
+            port: addr.port(),
+            hits,
+            requests,
+            _handle: handle,
+        }
     }
 
     pub fn addr(&self) -> String {
@@ -129,7 +182,12 @@ impl MockHttpTarget {
     }
 
     pub fn last_request(&self) -> String {
-        self.requests.lock().unwrap().last().cloned().unwrap_or_default()
+        self.requests
+            .lock()
+            .unwrap()
+            .last()
+            .cloned()
+            .unwrap_or_default()
     }
 }
 

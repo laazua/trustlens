@@ -54,7 +54,9 @@ impl GeoSelector for DefaultGeoSelector {
         if matched.is_empty() {
             return Err(GeoPolicyError::NoMatch);
         }
-        Ok(GeoSelection { matched_node_ids: matched })
+        Ok(GeoSelection {
+            matched_node_ids: matched,
+        })
     }
 }
 

@@ -1,12 +1,18 @@
 mod common;
 
-use common::{send_http_proxy_get, MockHttpTarget};
+use common::{MockHttpTarget, send_http_proxy_get};
 use gateway_entry::{EgressBinding, GatewayEntry, RoutedGatewayEntryConfig};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
-fn cfg_for_target(target_host: &str, target_port: u16) -> (RoutedGatewayEntryConfig, HashMap<String, common::FakeEgress>) {
+fn cfg_for_target(
+    target_host: &str,
+    target_port: u16,
+) -> (
+    RoutedGatewayEntryConfig,
+    HashMap<String, common::FakeEgress>,
+) {
     let policy = domain_egress_policy::DomainEgressPolicy {
         rules: vec![],
         default_egress_binding_id: Some("egress-1".to_string()),
@@ -54,7 +60,10 @@ async fn connect_end_to_end_success() {
     let head = String::from_utf8_lossy(&buf[..n]).to_string();
     assert!(head.contains("200 Connection Established"));
 
-    let http_req = format!("GET / HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n", target.host);
+    let http_req = format!(
+        "GET / HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        target.host
+    );
     s.write_all(http_req.as_bytes()).unwrap();
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();

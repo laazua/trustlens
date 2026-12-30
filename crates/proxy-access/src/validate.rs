@@ -127,6 +127,8 @@ mod tests {
         let mut req = AccessRequest::new("http://127.0.0.1:8081", "https://example.com");
         req.max_response_bytes = 0;
         let err = validate_request(&req).unwrap_err();
-        assert!(matches!(err, AccessError::InvalidInput { field, .. } if field == "max_response_bytes"));
+        assert!(
+            matches!(err, AccessError::InvalidInput { field, .. } if field == "max_response_bytes")
+        );
     }
 }

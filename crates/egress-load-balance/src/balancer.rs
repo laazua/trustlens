@@ -28,7 +28,9 @@ pub struct RoundRobinBalancer {
 
 impl RoundRobinBalancer {
     pub fn new() -> Self {
-        Self { cursor: AtomicUsize::new(0) }
+        Self {
+            cursor: AtomicUsize::new(0),
+        }
     }
 }
 
@@ -39,6 +41,9 @@ impl LoadBalancer for RoundRobinBalancer {
         }
         let i = self.cursor.fetch_add(1, Ordering::Relaxed);
         let index = i % pool.candidates.len();
-        Ok(BalanceDecision { selected_id: pool.candidates[index].clone(), index })
+        Ok(BalanceDecision {
+            selected_id: pool.candidates[index].clone(),
+            index,
+        })
     }
 }

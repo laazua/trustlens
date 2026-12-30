@@ -41,7 +41,9 @@ pub struct SelectionRequest {
 
 impl SelectionRequest {
     pub fn new(domain: impl Into<String>) -> Self {
-        Self { domain: domain.into() }
+        Self {
+            domain: domain.into(),
+        }
     }
 }
 

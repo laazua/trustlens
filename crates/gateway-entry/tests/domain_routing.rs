@@ -7,7 +7,12 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
-fn two_egress_config() -> (RoutedGatewayEntryConfig, HashMap<String, FakeEgress>, MockHttpTarget, MockHttpTarget) {
+fn two_egress_config() -> (
+    RoutedGatewayEntryConfig,
+    HashMap<String, FakeEgress>,
+    MockHttpTarget,
+    MockHttpTarget,
+) {
     let target_a = MockHttpTarget::start("from-a");
     let target_b = MockHttpTarget::start("from-b");
     let policy = DomainEgressPolicy {
@@ -34,8 +39,14 @@ fn two_egress_config() -> (RoutedGatewayEntryConfig, HashMap<String, FakeEgress>
         ],
     );
     let mut connectors = HashMap::new();
-    connectors.insert("eg-a".to_string(), FakeEgress::ok_to("eg-a", target_a.addr()));
-    connectors.insert("eg-b".to_string(), FakeEgress::ok_to("eg-b", target_b.addr()));
+    connectors.insert(
+        "eg-a".to_string(),
+        FakeEgress::ok_to("eg-a", target_a.addr()),
+    );
+    connectors.insert(
+        "eg-b".to_string(),
+        FakeEgress::ok_to("eg-b", target_b.addr()),
+    );
     (cfg, connectors, target_a, target_b)
 }
 
@@ -46,7 +57,8 @@ async fn http_request_is_routed_by_domain() {
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
 
-    let req_a = "GET http://a.example/hello HTTP/1.1\r\nHost: a.example\r\nConnection: close\r\n\r\n";
+    let req_a =
+        "GET http://a.example/hello HTTP/1.1\r\nHost: a.example\r\nConnection: close\r\n\r\n";
     let mut s = TcpStream::connect(&addr).unwrap();
     s.write_all(req_a.as_bytes()).unwrap();
     s.shutdown(std::net::Shutdown::Write).ok();
@@ -55,7 +67,8 @@ async fn http_request_is_routed_by_domain() {
     assert!(out.contains("200 OK"));
     assert!(out.contains("from-a"));
 
-    let req_b = "GET http://b.example/hello HTTP/1.1\r\nHost: b.example\r\nConnection: close\r\n\r\n";
+    let req_b =
+        "GET http://b.example/hello HTTP/1.1\r\nHost: b.example\r\nConnection: close\r\n\r\n";
     let mut s = TcpStream::connect(&addr).unwrap();
     s.write_all(req_b.as_bytes()).unwrap();
     s.shutdown(std::net::Shutdown::Write).ok();
@@ -76,22 +89,26 @@ async fn connect_request_is_routed_by_domain() {
 
     // a.example -> eg-a
     let mut s = TcpStream::connect(&addr).unwrap();
-    s.write_all(b"CONNECT a.example:443 HTTP/1.1\r\nHost: a.example:443\r\n\r\n").unwrap();
+    s.write_all(b"CONNECT a.example:443 HTTP/1.1\r\nHost: a.example:443\r\n\r\n")
+        .unwrap();
     let mut resp = [0u8; 1024];
     let n = s.read(&mut resp).unwrap();
     assert!(String::from_utf8_lossy(&resp[..n]).contains("200"));
-    s.write_all(b"GET /ping HTTP/1.1\r\nHost: a.example\r\nConnection: close\r\n\r\n").unwrap();
+    s.write_all(b"GET /ping HTTP/1.1\r\nHost: a.example\r\nConnection: close\r\n\r\n")
+        .unwrap();
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
     assert!(out.contains("from-a"));
 
     // b.example -> eg-b
     let mut s = TcpStream::connect(&addr).unwrap();
-    s.write_all(b"CONNECT b.example:443 HTTP/1.1\r\nHost: b.example:443\r\n\r\n").unwrap();
+    s.write_all(b"CONNECT b.example:443 HTTP/1.1\r\nHost: b.example:443\r\n\r\n")
+        .unwrap();
     let mut resp = [0u8; 1024];
     let n = s.read(&mut resp).unwrap();
     assert!(String::from_utf8_lossy(&resp[..n]).contains("200"));
-    s.write_all(b"GET /ping HTTP/1.1\r\nHost: b.example\r\nConnection: close\r\n\r\n").unwrap();
+    s.write_all(b"GET /ping HTTP/1.1\r\nHost: b.example\r\nConnection: close\r\n\r\n")
+        .unwrap();
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
     assert!(out.contains("from-b"));
@@ -116,7 +133,10 @@ async fn unmatched_domain_is_rejected_fail_closed() {
         vec![EgressBinding::http_proxy("eg-a", "http://127.0.0.1:18081")],
     );
     let mut connectors = HashMap::new();
-    connectors.insert("eg-a".to_string(), FakeEgress::ok_to("eg-a", target_a.addr()));
+    connectors.insert(
+        "eg-a".to_string(),
+        FakeEgress::ok_to("eg-a", target_a.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
@@ -133,7 +153,8 @@ async fn unmatched_domain_is_rejected_fail_closed() {
 
     // CONNECT: 未命中域名
     let mut s = TcpStream::connect(&addr).unwrap();
-    s.write_all(b"CONNECT c.example:443 HTTP/1.1\r\nHost: c.example:443\r\n\r\n").unwrap();
+    s.write_all(b"CONNECT c.example:443 HTTP/1.1\r\nHost: c.example:443\r\n\r\n")
+        .unwrap();
     let mut resp = [0u8; 1024];
     let n = s.read(&mut resp).unwrap();
     let resp_text = String::from_utf8_lossy(&resp[..n]);
@@ -159,18 +180,25 @@ async fn invalid_domain_is_rejected_fail_closed() {
         vec![EgressBinding::http_proxy("eg-a", "http://127.0.0.1:18081")],
     );
     let mut connectors = HashMap::new();
-    connectors.insert("eg-a".to_string(), FakeEgress::ok_to("eg-a", target_a.addr()));
+    connectors.insert(
+        "eg-a".to_string(),
+        FakeEgress::ok_to("eg-a", target_a.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
 
     // CONNECT with empty/invalid host
     let mut s = TcpStream::connect(&addr).unwrap();
-    s.write_all(b"CONNECT :443 HTTP/1.1\r\nHost: :443\r\n\r\n").unwrap();
+    s.write_all(b"CONNECT :443 HTTP/1.1\r\nHost: :443\r\n\r\n")
+        .unwrap();
     let mut resp = [0u8; 1024];
     let n = s.read(&mut resp).unwrap();
     let resp_text = String::from_utf8_lossy(&resp[..n]);
-    assert!(resp_text.contains("400") || resp_text.contains("403"), "expected rejection, got: {resp_text}");
+    assert!(
+        resp_text.contains("400") || resp_text.contains("403"),
+        "expected rejection, got: {resp_text}"
+    );
 
     entry.stop().await.unwrap();
 }
@@ -195,7 +223,10 @@ async fn missing_connector_is_rejected_fail_closed() {
     match res {
         Err(err) => {
             let msg = err.to_string();
-            assert!(msg.contains("egress") || msg.contains("connector"), "unexpected: {msg}");
+            assert!(
+                msg.contains("egress") || msg.contains("connector"),
+                "unexpected: {msg}"
+            );
         }
         Ok(_) => panic!("missing connector must be rejected"),
     }
@@ -228,7 +259,10 @@ async fn connector_failure_is_fail_closed() {
     s.shutdown(std::net::Shutdown::Write).ok();
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
-    assert!(out.contains("502") || out.contains("Bad Gateway"), "unexpected: {out}");
+    assert!(
+        out.contains("502") || out.contains("Bad Gateway"),
+        "unexpected: {out}"
+    );
 
     entry.stop().await.unwrap();
 }
@@ -254,7 +288,10 @@ fn config_rejects_policy_referencing_missing_egress_id() {
     match res {
         Err(err) => {
             let msg = err.to_string();
-            assert!(msg.contains("eg-missing") || msg.contains("not found"), "unexpected: {msg}");
+            assert!(
+                msg.contains("eg-missing") || msg.contains("not found"),
+                "unexpected: {msg}"
+            );
         }
         Ok(_) => panic!("expected config error"),
     }
@@ -277,7 +314,10 @@ async fn invalid_domain_http_request_is_rejected_fail_closed() {
         vec![EgressBinding::http_proxy("eg-a", "http://127.0.0.1:18081")],
     );
     let mut connectors = HashMap::new();
-    connectors.insert("eg-a".to_string(), FakeEgress::ok_to("eg-a", target_a.addr()));
+    connectors.insert(
+        "eg-a".to_string(),
+        FakeEgress::ok_to("eg-a", target_a.addr()),
+    );
     let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
@@ -289,7 +329,10 @@ async fn invalid_domain_http_request_is_rejected_fail_closed() {
     s.shutdown(std::net::Shutdown::Write).ok();
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
-    assert!(out.contains("400") || out.contains("403"), "expected rejection, got: {out}");
+    assert!(
+        out.contains("400") || out.contains("403"),
+        "expected rejection, got: {out}"
+    );
     assert!(!out.contains("from-a"));
 
     entry.stop().await.unwrap();

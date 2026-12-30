@@ -10,7 +10,10 @@ fn rule(id: &str, pattern: &str, egress: &str) -> DomainEgressRule {
 
 #[test]
 fn rejects_empty_rule_id() {
-    let p = DomainEgressPolicy { rules: vec![rule("", "a.example.com", "eg1")], default_egress_binding_id: None };
+    let p = DomainEgressPolicy {
+        rules: vec![rule("", "a.example.com", "eg1")],
+        default_egress_binding_id: None,
+    };
     let err = p.validate().unwrap_err();
     let msg = err.to_string();
     assert!(msg.contains("rules[].id"));
@@ -18,24 +21,43 @@ fn rejects_empty_rule_id() {
 
 #[test]
 fn rejects_empty_pattern() {
-    let p = DomainEgressPolicy { rules: vec![rule("r1", " ", "eg1")], default_egress_binding_id: None };
+    let p = DomainEgressPolicy {
+        rules: vec![rule("r1", " ", "eg1")],
+        default_egress_binding_id: None,
+    };
     let err = p.validate().unwrap_err();
     assert!(err.to_string().contains("rules[].pattern"));
 }
 
 #[test]
 fn rejects_empty_egress_binding_id() {
-    let p = DomainEgressPolicy { rules: vec![rule("r1", "a.example.com", "")], default_egress_binding_id: None };
+    let p = DomainEgressPolicy {
+        rules: vec![rule("r1", "a.example.com", "")],
+        default_egress_binding_id: None,
+    };
     let err = p.validate().unwrap_err();
     assert!(err.to_string().contains("rules[].egress_binding_id"));
 }
 
 #[test]
 fn rejects_invalid_pattern_with_scheme_or_port() {
-    for pat in ["https://a.example.com", "a.example.com:443", "a.example.com/path", "*.com", "*.", "a.*.com"] {
-        let p = DomainEgressPolicy { rules: vec![rule("r1", pat, "eg1")], default_egress_binding_id: None };
+    for pat in [
+        "https://a.example.com",
+        "a.example.com:443",
+        "a.example.com/path",
+        "*.com",
+        "*.",
+        "a.*.com",
+    ] {
+        let p = DomainEgressPolicy {
+            rules: vec![rule("r1", pat, "eg1")],
+            default_egress_binding_id: None,
+        };
         let err = p.validate().unwrap_err();
-        assert!(err.to_string().contains("rules[].pattern"), "pattern {pat} should fail");
+        assert!(
+            err.to_string().contains("rules[].pattern"),
+            "pattern {pat} should fail"
+        );
     }
 }
 
@@ -59,7 +81,10 @@ fn rejects_duplicate_normalized_pattern() {
 
 #[test]
 fn rejects_empty_default_egress_binding_id() {
-    let p = DomainEgressPolicy { rules: vec![], default_egress_binding_id: Some("  ".to_string()) };
+    let p = DomainEgressPolicy {
+        rules: vec![],
+        default_egress_binding_id: Some("  ".to_string()),
+    };
     let err = p.validate().unwrap_err();
     assert!(err.to_string().contains("default_egress_binding_id"));
 }
@@ -102,5 +127,8 @@ fn rejects_duplicate_rule_id() {
     let err = p.validate().unwrap_err();
     let msg = err.to_string();
     assert!(msg.contains("rules[].id"), "unexpected: {msg}");
-    assert!(msg.contains("dup") || msg.to_lowercase().contains("duplicate"), "unexpected: {msg}");
+    assert!(
+        msg.contains("dup") || msg.to_lowercase().contains("duplicate"),
+        "unexpected: {msg}"
+    );
 }

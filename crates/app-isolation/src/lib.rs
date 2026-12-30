@@ -5,4 +5,6 @@ pub mod validate;
 
 pub use error::{ChannelConfigError, ChannelRuntimeError};
 pub use manager::AppIsolationManager;
-pub use model::{AppIsolationConfig, ApplicationIsolationChannelConfig, ChannelRuntimeState, ChannelState};
+pub use model::{
+    AppIsolationConfig, ApplicationIsolationChannelConfig, ChannelRuntimeState, ChannelState,
+};

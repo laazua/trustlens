@@ -1,12 +1,15 @@
 mod common;
 
-use common::{send_http_proxy_get, MockHttpTarget};
-use gateway_entry::{BoxedTunnel, EgressBinding, EgressConnector, ForwardingError, GatewayEntry, RoutedGatewayEntryConfig, TargetAddr};
+use common::{MockHttpTarget, send_http_proxy_get};
+use gateway_entry::{
+    BoxedTunnel, EgressBinding, EgressConnector, ForwardingError, GatewayEntry,
+    RoutedGatewayEntryConfig, TargetAddr,
+};
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::TcpListener;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::net::TcpStream as TokioTcpStream;
 
@@ -46,12 +49,22 @@ impl EgressConnector for ToggleConnector {
                     reason: "tunnel unavailable".to_string(),
                 });
             }
-            let std_stream = std::net::TcpStream::connect(&upstream).map_err(|e| ForwardingError::Target {
-                target: upstream.clone(),
-                reason: format!("connect failed: {e}"),
-            })?;
-            std_stream.set_nonblocking(true).map_err(|e| ForwardingError::Target { target: upstream.clone(), reason: e.to_string() })?;
-            let stream = TokioTcpStream::from_std(std_stream).map_err(|e| ForwardingError::Target { target: upstream.clone(), reason: e.to_string() })?;
+            let std_stream =
+                std::net::TcpStream::connect(&upstream).map_err(|e| ForwardingError::Target {
+                    target: upstream.clone(),
+                    reason: format!("connect failed: {e}"),
+                })?;
+            std_stream
+                .set_nonblocking(true)
+                .map_err(|e| ForwardingError::Target {
+                    target: upstream.clone(),
+                    reason: e.to_string(),
+                })?;
+            let stream =
+                TokioTcpStream::from_std(std_stream).map_err(|e| ForwardingError::Target {
+                    target: upstream.clone(),
+                    reason: e.to_string(),
+                })?;
             Ok(Box::new(stream) as BoxedTunnel)
         }
     }
@@ -101,7 +114,10 @@ async fn tunnel_unavailable_is_blocked_with_no_direct_fallback() {
     let addr = entry.status().listen_addr.clone();
 
     let out = send_http_proxy_get(&addr, &target_host, "/secret");
-    assert!(out.contains("502") || out.to_lowercase().contains("bad gateway"), "must block: {out}");
+    assert!(
+        out.contains("502") || out.to_lowercase().contains("bad gateway"),
+        "must block: {out}"
+    );
     assert!(!out.contains("SECRET-BODY"));
 
     let hits = count_target_hits(&target_listener, Duration::from_millis(200));
@@ -125,11 +141,16 @@ async fn concurrent_tunnel_failures_are_all_blocked() {
     for _ in 0..8 {
         let addr = addr.clone();
         let host = target_host.clone();
-        handles.push(std::thread::spawn(move || send_http_proxy_get(&addr, &host, "/")));
+        handles.push(std::thread::spawn(move || {
+            send_http_proxy_get(&addr, &host, "/")
+        }));
     }
     for h in handles {
         let out = h.join().unwrap();
-        assert!(out.contains("502") || out.to_lowercase().contains("bad gateway"), "must block: {out}");
+        assert!(
+            out.contains("502") || out.to_lowercase().contains("bad gateway"),
+            "must block: {out}"
+        );
     }
 
     let hits = count_target_hits(&target_listener, Duration::from_millis(200));
@@ -163,7 +184,10 @@ async fn blocked_then_recovered_tunnel_allows_new_session() {
     let mut connectors = HashMap::new();
     connectors.insert(
         "egress-1".to_string(),
-        ToggleConnector { fail: fail.clone(), upstream: target.addr() },
+        ToggleConnector {
+            fail: fail.clone(),
+            upstream: target.addr(),
+        },
     );
     let mut entry = GatewayEntry::new(routed_cfg(), connectors).unwrap();
     entry.start().await.unwrap();

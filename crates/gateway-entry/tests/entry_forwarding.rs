@@ -25,14 +25,20 @@ async fn connect_tunnel_forwards_bytes() {
 
     // 通过 CONNECT 建隧道，然后发 HTTP 请求
     let mut s = TcpStream::connect(&addr).unwrap();
-    let connect_req = format!("CONNECT {} HTTP/1.1\r\nHost: {}\r\n\r\n", upstream, upstream);
+    let connect_req = format!(
+        "CONNECT {} HTTP/1.1\r\nHost: {}\r\n\r\n",
+        upstream, upstream
+    );
     s.write_all(connect_req.as_bytes()).unwrap();
     let mut resp = [0u8; 1024];
     let n = s.read(&mut resp).unwrap();
     let resp_text = String::from_utf8_lossy(&resp[..n]);
     assert!(resp_text.contains("200"));
 
-    let http_req = format!("GET /ping HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n", upstream);
+    let http_req = format!(
+        "GET /ping HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        upstream
+    );
     s.write_all(http_req.as_bytes()).unwrap();
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
@@ -74,7 +80,8 @@ async fn forwarding_failure_returns_error_and_keeps_entry_running() {
     entry.start().await.unwrap();
     let addr = entry.status().listen_addr.clone();
 
-    let req = "GET http://127.0.0.1:9/fail HTTP/1.1\r\nHost: 127.0.0.1:9\r\nConnection: close\r\n\r\n";
+    let req =
+        "GET http://127.0.0.1:9/fail HTTP/1.1\r\nHost: 127.0.0.1:9\r\nConnection: close\r\n\r\n";
     let mut s = TcpStream::connect(&addr).unwrap();
     s.write_all(req.as_bytes()).unwrap();
     s.shutdown(std::net::Shutdown::Write).ok();

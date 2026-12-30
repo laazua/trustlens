@@ -1,6 +1,6 @@
 mod common;
 
-use common::{send_http_proxy_get, FakeEgress, MockHttpTarget};
+use common::{FakeEgress, MockHttpTarget, send_http_proxy_get};
 use gateway_entry::{CandidateSelector, EgressBinding, GatewayEntry, RoutedGatewayEntryConfig};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -53,7 +53,10 @@ async fn selector_reorders_candidates() {
     cfg.candidate_selector = Some(Arc::new(ReverseSelector));
     let mut entry = GatewayEntry::new(
         cfg,
-        HashMap::from([("primary".to_string(), primary), ("secondary".to_string(), secondary)]),
+        HashMap::from([
+            ("primary".to_string(), primary),
+            ("secondary".to_string(), secondary),
+        ]),
     )
     .unwrap();
     entry.start().await.unwrap();
@@ -77,7 +80,10 @@ async fn default_without_selector_keeps_primary() {
     let cfg = base_cfg();
     let mut entry = GatewayEntry::new(
         cfg,
-        HashMap::from([("primary".to_string(), primary), ("secondary".to_string(), secondary)]),
+        HashMap::from([
+            ("primary".to_string(), primary),
+            ("secondary".to_string(), secondary),
+        ]),
     )
     .unwrap();
     entry.start().await.unwrap();
@@ -102,7 +108,10 @@ async fn empty_selector_result_fails_closed() {
     cfg.candidate_selector = Some(Arc::new(EmptySelector));
     let mut entry = GatewayEntry::new(
         cfg,
-        HashMap::from([("primary".to_string(), primary), ("secondary".to_string(), secondary)]),
+        HashMap::from([
+            ("primary".to_string(), primary),
+            ("secondary".to_string(), secondary),
+        ]),
     )
     .unwrap();
     entry.start().await.unwrap();
