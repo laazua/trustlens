@@ -1,0 +1,10 @@
+[package]
+name = "dns-privacy"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+domain-egress-policy = { path = "../domain-egress-policy" }
+egress-binding = { path = "../egress-binding" }

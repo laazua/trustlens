@@ -10,4 +10,5 @@ members = [
   "crates/egress-rotation",
   "crates/egress-load-balance",
   "crates/egress-geo-policy",
+  "crates/dns-privacy",
 ]

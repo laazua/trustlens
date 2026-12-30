@@ -26,6 +26,8 @@ pub struct GatewayConfig {
     pub geo_filter: Option<GeoFilterFileConfig>,
     #[serde(default)]
     pub health_check: Option<HealthCheckConfig>,
+    #[serde(default)]
+    pub dns_privacy: Option<dns_privacy::DnsPrivacyConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -316,6 +318,20 @@ impl GatewayConfig {
                     });
                 }
             }
+        }
+        if let Some(dns) = &self.dns_privacy {
+            dns.validate().map_err(|e| match e {
+                dns_privacy::DnsPrivacyError::InvalidConfig { field, reason } => {
+                    ConfigError::Invalid {
+                        field: format!("dns_privacy.{field}"),
+                        reason,
+                    }
+                }
+                other => ConfigError::Invalid {
+                    field: "dns_privacy".to_string(),
+                    reason: other.to_string(),
+                },
+            })?;
         }
         Ok(())
     }

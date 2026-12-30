@@ -543,3 +543,62 @@ fn rejects_invalid_health_check_configs() {
         }
     }
 }
+
+#[test]
+fn loads_valid_dns_privacy_config() {
+    let toml = format!(
+        r#"{}
+
+[dns_privacy]
+protected_domains = ["example.com", "*.internal.example"]
+"#,
+        minimal_toml()
+    );
+    let path = write_temp("dns-ok", &toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    let dns = cfg.dns_privacy.as_ref().expect("dns_privacy parsed");
+    assert_eq!(
+        dns.protected_domains,
+        vec!["example.com".to_string(), "*.internal.example".to_string()]
+    );
+}
+
+#[test]
+fn default_config_has_no_dns_privacy() {
+    let path = write_temp("dns-default", minimal_toml());
+    let cfg = GatewayConfig::load(&path).unwrap();
+    assert!(cfg.dns_privacy.is_none());
+}
+
+#[test]
+fn rejects_invalid_dns_privacy_configs() {
+    let cases = [
+        (
+            "empty",
+            "protected_domains = []",
+            "dns_privacy.protected_domains",
+        ),
+        (
+            "bad-pattern",
+            "protected_domains = [\"http://example.com\"]",
+            "dns_privacy.protected_domains",
+        ),
+        (
+            "duplicate",
+            "protected_domains = [\"Example.COM.\", \"example.com\"]",
+            "dns_privacy.protected_domains",
+        ),
+    ];
+    for (name, body, expected_field) in cases {
+        let toml = format!("{}\n[dns_privacy]\n{}\n", minimal_toml(), body);
+        let path = write_temp(&format!("dns-bad-{name}"), &toml);
+        let err = GatewayConfig::load(&path).unwrap_err();
+        match err {
+            ConfigError::Invalid { field, .. } => assert!(
+                field.starts_with(expected_field) || field == expected_field,
+                "case {name}: {field}"
+            ),
+            other => panic!("case {name}: unexpected {other:?}"),
+        }
+    }
+}

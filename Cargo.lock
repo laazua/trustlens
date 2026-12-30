@@ -109,6 +109,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dns-privacy"
+version = "0.1.0"
+dependencies = [
+ "domain-egress-policy",
+ "egress-binding",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "domain-egress-policy"
 version = "0.1.0"
 dependencies = [
@@ -226,6 +236,7 @@ dependencies = [
 name = "gateway-entry"
 version = "0.1.0"
 dependencies = [
+ "dns-privacy",
  "domain-egress-policy",
  "egress-binding",
  "egress-geo-policy",
