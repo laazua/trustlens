@@ -13,4 +13,5 @@ members = [
   "crates/dns-privacy",
   "crates/encrypted-dns",
   "crates/dns-leak-detection",
+  "crates/dns-pollution-detection",
 ]
