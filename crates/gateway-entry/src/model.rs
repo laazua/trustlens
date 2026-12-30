@@ -57,6 +57,36 @@ pub trait CandidateSelector: Send + Sync {
     fn select(&self, primary: &str, candidates: &[String]) -> Vec<String>;
 }
 
+#[derive(Clone)]
+pub struct DnsRuntimeSettings {
+    pub listen_addr: String,
+    pub handler: std::sync::Arc<dyn DnsQueryHandler>,
+}
+
+impl std::fmt::Debug for DnsRuntimeSettings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DnsRuntimeSettings")
+            .field("listen_addr", &self.listen_addr)
+            .finish_non_exhaustive()
+    }
+}
+
+pub trait DnsQueryHandler: Send + Sync {
+    fn handle(
+        &self,
+        query: &dns_privacy::DnsQuery,
+    ) -> Result<dns_privacy::DnsOutcome, dns_privacy::DnsPrivacyError>;
+}
+
+impl DnsQueryHandler for dns_privacy::DnsPrivacyService {
+    fn handle(
+        &self,
+        query: &dns_privacy::DnsQuery,
+    ) -> Result<dns_privacy::DnsOutcome, dns_privacy::DnsPrivacyError> {
+        dns_privacy::DnsPrivacyService::handle_query(self, query)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeoFilterConfig {
     pub rule: egress_geo_policy::GeoRule,
@@ -100,6 +130,7 @@ pub struct RoutedGatewayEntryConfig {
     pub health_refresher: Option<std::sync::Arc<dyn HealthRefresher>>,
     pub candidate_selector: Option<std::sync::Arc<dyn CandidateSelector>>,
     pub geo_filter: Option<GeoFilterConfig>,
+    pub dns_runtime: Option<DnsRuntimeSettings>,
 }
 
 impl std::fmt::Debug for RoutedGatewayEntryConfig {
@@ -128,6 +159,7 @@ impl std::fmt::Debug for RoutedGatewayEntryConfig {
                     .map(|_| "<CandidateSelector>"),
             )
             .field("geo_filter", &self.geo_filter)
+            .field("dns_runtime", &self.dns_runtime)
             .finish()
     }
 }
@@ -150,6 +182,7 @@ impl RoutedGatewayEntryConfig {
             health_refresher: None,
             candidate_selector: None,
             geo_filter: None,
+            dns_runtime: None,
         }
     }
 

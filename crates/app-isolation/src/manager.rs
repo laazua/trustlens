@@ -108,6 +108,7 @@ fn to_routed(ch: &ApplicationIsolationChannelConfig) -> RoutedGatewayEntryConfig
         health_refresher: None,
         candidate_selector: None,
         geo_filter: None,
+        dns_runtime: None,
     }
 }
 

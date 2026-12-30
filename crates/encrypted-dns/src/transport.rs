@@ -25,3 +25,12 @@ pub fn encode_dot_frame(dns_message: &[u8]) -> Result<Vec<u8>, TransportError> {
     out.extend_from_slice(dns_message);
     Ok(out)
 }
+
+#[derive(Debug, Default, Clone)]
+pub struct FailClosedTransport;
+
+impl EncryptedDnsTransport for FailClosedTransport {
+    fn exchange(&self, _req: &DnsExchangeRequest) -> Result<DnsExchangeResponse, TransportError> {
+        Err(TransportError::TransportFailure)
+    }
+}

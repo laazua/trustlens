@@ -14,6 +14,8 @@ pub struct GatewayEntry<C: EgressConnector + 'static> {
     join: Option<tokio::task::JoinHandle<()>>,
     health_shutdown_tx: Option<oneshot::Sender<()>>,
     health_join: Option<tokio::task::JoinHandle<()>>,
+    dns_shutdown_tx: Option<oneshot::Sender<()>>,
+    dns_join: Option<tokio::task::JoinHandle<()>>,
     audit: Arc<dyn AuditSink>,
 }
 
@@ -55,6 +57,8 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
             join: None,
             health_shutdown_tx: None,
             health_join: None,
+            dns_shutdown_tx: None,
+            dns_join: None,
             audit,
         })
     }
@@ -120,6 +124,28 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
                 }
             });
             self.health_join = Some(health_join);
+        }
+
+        // DNS runtime
+        if let Some(dns_settings) = self.config.dns_runtime.clone() {
+            let socket = tokio::net::UdpSocket::bind(&dns_settings.listen_addr)
+                .await
+                .map_err(|e| {
+                    let reason = format!("dns bind failed: {e}");
+                    self.set_state(EntryState::Failed, Some(reason.clone()));
+                    EntryError::StartFailed { reason }
+                })?;
+            let _ = socket.local_addr().map_err(|e| {
+                let reason = format!("dns local addr failed: {e}");
+                self.set_state(EntryState::Failed, Some(reason.clone()));
+                EntryError::StartFailed { reason }
+            })?;
+            let (dns_tx, dns_rx) = oneshot::channel::<()>();
+            self.dns_shutdown_tx = Some(dns_tx);
+            let handler = dns_settings.handler.clone();
+            self.dns_join = Some(tokio::spawn(async move {
+                crate::dns::serve_udp_bound(socket, handler, dns_rx).await;
+            }));
         }
 
         let (tx, mut rx) = oneshot::channel::<()>();
@@ -204,6 +230,14 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
         if let Some(join) = self.health_join.take() {
             join.await.map_err(|e| EntryError::StopFailed {
                 reason: format!("health join failed: {e}"),
+            })?;
+        }
+        if let Some(tx) = self.dns_shutdown_tx.take() {
+            let _ = tx.send(());
+        }
+        if let Some(join) = self.dns_join.take() {
+            join.await.map_err(|e| EntryError::StopFailed {
+                reason: format!("dns join failed: {e}"),
             })?;
         }
         let mut st = self.status.lock().unwrap();

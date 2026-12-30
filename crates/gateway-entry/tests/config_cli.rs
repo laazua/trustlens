@@ -649,3 +649,52 @@ timeout_ms = 1000
         other => panic!("unexpected {other:?}"),
     }
 }
+
+#[test]
+fn loads_valid_dns_runtime_config() {
+    let toml = format!(
+        r#"{}
+
+[dns_runtime]
+listen_addr = "127.0.0.1:5353"
+
+[dns_privacy]
+protected_domains = ["example.com"]
+
+[encrypted_dns]
+kind = "doh"
+endpoint = "https://dns.example.test/dns-query"
+server_name = "dns.example.test"
+timeout_ms = 1000
+"#,
+        minimal_toml()
+    );
+    let path = write_temp("dnsrt-ok", &toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    assert_eq!(
+        cfg.dns_runtime.as_ref().unwrap().listen_addr,
+        "127.0.0.1:5353"
+    );
+}
+
+#[test]
+fn rejects_dns_runtime_missing_dependencies() {
+    let toml = format!(
+        r#"{}
+
+[dns_runtime]
+listen_addr = "127.0.0.1:5353"
+"#,
+        minimal_toml()
+    );
+    let path = write_temp("dnsrt-missing", &toml);
+    let err = GatewayConfig::load(&path).unwrap_err();
+    match err {
+        ConfigError::Invalid { field, .. } => assert!(
+            field.contains("dns_runtime")
+                || field.contains("dns_privacy")
+                || field.contains("encrypted_dns")
+        ),
+        other => panic!("unexpected {other:?}"),
+    }
+}

@@ -8,16 +8,16 @@ use std::sync::Arc;
 
 pub struct DnsPrivacyService {
     matcher: ProtectedDomainMatcher,
-    policy: Arc<dyn DomainPolicyResolver>,
-    bindings: Arc<dyn BindingResolver>,
+    policy: Arc<dyn DomainPolicyResolver + Send + Sync>,
+    bindings: Arc<dyn BindingResolver + Send + Sync>,
     resolver: Arc<dyn EgressDnsResolver>,
 }
 
 impl DnsPrivacyService {
     pub fn new(
         matcher: ProtectedDomainMatcher,
-        policy: Arc<dyn DomainPolicyResolver>,
-        bindings: Arc<dyn BindingResolver>,
+        policy: Arc<dyn DomainPolicyResolver + Send + Sync>,
+        bindings: Arc<dyn BindingResolver + Send + Sync>,
         resolver: Arc<dyn EgressDnsResolver>,
     ) -> Self {
         Self {

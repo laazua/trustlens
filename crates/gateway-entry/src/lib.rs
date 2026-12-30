@@ -1,6 +1,7 @@
 pub mod adapters;
 pub mod audit;
 pub mod config;
+pub mod dns;
 pub mod egress;
 pub mod entry;
 pub mod health;
@@ -15,7 +16,8 @@ pub use egress::{BoxedTunnel, EgressConnector, HttpProxyConnector};
 pub use entry::GatewayEntry;
 pub use health::{EndpointHealthProbe, HealthCheckerView};
 pub use model::{
-    CandidateSelector, EgressBinding, EgressHealthState, EgressKind, EntryError, EntryState,
-    FailoverConfig, ForwardingError, GatewayEntryConfig, GatewayEntryStatus, GeoFilterConfig,
-    HealthRefresher, HealthSchedule, HealthView, RoutedGatewayEntryConfig, TargetAddr,
+    CandidateSelector, DnsQueryHandler, DnsRuntimeSettings, EgressBinding, EgressHealthState,
+    EgressKind, EntryError, EntryState, FailoverConfig, ForwardingError, GatewayEntryConfig,
+    GatewayEntryStatus, GeoFilterConfig, HealthRefresher, HealthSchedule, HealthView,
+    RoutedGatewayEntryConfig, TargetAddr,
 };

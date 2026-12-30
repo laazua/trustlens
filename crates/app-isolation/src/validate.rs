@@ -65,6 +65,7 @@ pub fn validate_config(cfg: &AppIsolationConfig) -> Result<(), ChannelConfigErro
             health_refresher: None,
             candidate_selector: None,
             geo_filter: None,
+            dns_runtime: None,
         };
         gateway_entry::validate::validate_routed_config(&routed).map_err(|e| match e {
             gateway_entry::EntryError::InvalidConfig { field, reason } => {

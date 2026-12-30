@@ -30,6 +30,8 @@ pub struct GatewayConfig {
     pub dns_privacy: Option<dns_privacy::DnsPrivacyConfig>,
     #[serde(default)]
     pub encrypted_dns: Option<encrypted_dns::EncryptedDnsUpstreamConfig>,
+    #[serde(default)]
+    pub dns_runtime: Option<DnsRuntimeConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -37,6 +39,11 @@ pub struct HealthCheckConfig {
     pub interval_ms: u64,
     pub timeout_ms: u64,
     pub egress_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct DnsRuntimeConfig {
+    pub listen_addr: String,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -345,6 +352,33 @@ impl GatewayConfig {
                 }
             })?;
         }
+        if let Some(dns_rt) = &self.dns_runtime {
+            if dns_rt.listen_addr.trim().is_empty() {
+                return Err(ConfigError::Invalid {
+                    field: "dns_runtime.listen_addr".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
+            }
+            dns_rt
+                .listen_addr
+                .parse::<std::net::SocketAddr>()
+                .map_err(|e| ConfigError::Invalid {
+                    field: "dns_runtime.listen_addr".to_string(),
+                    reason: format!("invalid socket addr: {e}"),
+                })?;
+            if self.dns_privacy.is_none() {
+                return Err(ConfigError::Invalid {
+                    field: "dns_runtime".to_string(),
+                    reason: "requires dns_privacy config".to_string(),
+                });
+            }
+            if self.encrypted_dns.is_none() {
+                return Err(ConfigError::Invalid {
+                    field: "dns_runtime".to_string(),
+                    reason: "requires encrypted_dns config".to_string(),
+                });
+            }
+        }
         Ok(())
     }
 
@@ -378,7 +412,8 @@ impl GatewayConfig {
             rules: vec![],
             default_egress_binding_id: self.policy.default_egress_binding_id.clone(),
         };
-        let mut cfg = RoutedGatewayEntryConfig::new(self.listen_addr.clone(), policy, egresses);
+        let mut cfg =
+            RoutedGatewayEntryConfig::new(self.listen_addr.clone(), policy, egresses.clone());
 
         cfg.allowlist = self.allowlist.as_ref().map(|al| TargetAllowlist {
             rules: al
@@ -442,6 +477,69 @@ impl GatewayConfig {
             cfg.health_schedule = Some(HealthSchedule {
                 interval: std::time::Duration::from_millis(hc.interval_ms),
                 egress_ids: hc.egress_ids.clone(),
+            });
+        }
+        if let Some(dns_rt) = &self.dns_runtime {
+            let dns_privacy = self
+                .dns_privacy
+                .clone()
+                .ok_or_else(|| ConfigError::Invalid {
+                    field: "dns_runtime".to_string(),
+                    reason: "requires dns_privacy config".to_string(),
+                })?;
+            let enc = self
+                .encrypted_dns
+                .clone()
+                .ok_or_else(|| ConfigError::Invalid {
+                    field: "dns_runtime".to_string(),
+                    reason: "requires encrypted_dns config".to_string(),
+                })?;
+            let matcher =
+                dns_privacy::ProtectedDomainMatcher::new(&dns_privacy).map_err(|e| match e {
+                    dns_privacy::DnsPrivacyError::InvalidConfig { field, reason } => {
+                        ConfigError::Invalid {
+                            field: format!("dns_privacy.{field}"),
+                            reason,
+                        }
+                    }
+                    other => ConfigError::Invalid {
+                        field: "dns_privacy".to_string(),
+                        reason: other.to_string(),
+                    },
+                })?;
+            let policy_for_dns = cfg.policy.clone();
+            let bindings_cfg = egress_binding::EgressBindingsConfig {
+                bindings: egresses
+                    .iter()
+                    .map(|e| egress_binding::EgressBinding {
+                        id: e.id.clone(),
+                        kind: egress_binding::EgressKind::HttpProxy,
+                        endpoint: e.endpoint.clone(),
+                        enabled: e.enabled,
+                    })
+                    .collect(),
+            };
+            let resolver = encrypted_dns::EncryptedDnsResolver::new(
+                enc,
+                Arc::new(encrypted_dns::FailClosedTransport),
+            )
+            .map_err(|e| match e {
+                encrypted_dns::EncryptedDnsError::InvalidConfig { field, reason } => {
+                    ConfigError::Invalid {
+                        field: format!("encrypted_dns.{field}"),
+                        reason,
+                    }
+                }
+            })?;
+            let service = dns_privacy::DnsPrivacyService::new(
+                matcher,
+                Arc::new(policy_for_dns),
+                Arc::new(bindings_cfg),
+                Arc::new(resolver),
+            );
+            cfg.dns_runtime = Some(crate::model::DnsRuntimeSettings {
+                listen_addr: dns_rt.listen_addr.clone(),
+                handler: Arc::new(service),
             });
         }
 
