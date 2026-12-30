@@ -534,11 +534,15 @@ impl GatewayConfig {
                         }
                     }
                 })?;
-            let service = dns_privacy::DnsPrivacyService::new(
+            let cache = Arc::new(dns_privacy::InMemoryDnsCache::new(
+                std::time::Duration::from_secs(60),
+            ));
+            let service = dns_privacy::DnsPrivacyService::with_cache(
                 matcher,
                 Arc::new(policy_for_dns),
                 Arc::new(bindings_cfg),
                 Arc::new(resolver),
+                cache,
             );
             cfg.dns_runtime = Some(crate::model::DnsRuntimeSettings {
                 listen_addr: dns_rt.listen_addr.clone(),

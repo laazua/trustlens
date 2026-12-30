@@ -1,3 +1,4 @@
+use crate::cache::{DnsCache, DnsCacheKey};
 use crate::config::ProtectedDomainMatcher;
 use crate::error::DnsPrivacyError;
 use crate::model::{DnsOutcome, DnsQuery, DnsRecordType, DnsResolutionResult};
@@ -11,6 +12,7 @@ pub struct DnsPrivacyService {
     policy: Arc<dyn DomainPolicyResolver + Send + Sync>,
     bindings: Arc<dyn BindingResolver + Send + Sync>,
     resolver: Arc<dyn EgressDnsResolver>,
+    cache: Option<Arc<dyn DnsCache>>,
 }
 
 impl DnsPrivacyService {
@@ -25,6 +27,23 @@ impl DnsPrivacyService {
             policy,
             bindings,
             resolver,
+            cache: None,
+        }
+    }
+
+    pub fn with_cache(
+        matcher: ProtectedDomainMatcher,
+        policy: Arc<dyn DomainPolicyResolver + Send + Sync>,
+        bindings: Arc<dyn BindingResolver + Send + Sync>,
+        resolver: Arc<dyn EgressDnsResolver>,
+        cache: Arc<dyn DnsCache>,
+    ) -> Self {
+        Self {
+            matcher,
+            policy,
+            bindings,
+            resolver,
+            cache: Some(cache),
         }
     }
 
@@ -36,6 +55,20 @@ impl DnsPrivacyService {
         let protected = self.matcher.is_protected(&query.domain)?;
         if !protected {
             return Ok(DnsOutcome::NotIntercepted);
+        }
+        let cache_key = DnsCacheKey::new(&query.domain, query.record_type);
+        if let (Some(cache), Some(key)) = (&self.cache, &cache_key) {
+            if let Some(addresses) = cache.get(key) {
+                let resolution = self.policy.resolve(&query.domain).map_err(|e| match e {
+                    DomainResolutionError::NoMatch { .. } => DnsPrivacyError::NoEgressBinding,
+                    DomainResolutionError::InvalidDomain { .. } => DnsPrivacyError::InvalidQuery,
+                    DomainResolutionError::InvalidPolicy { .. } => DnsPrivacyError::InvalidPolicy,
+                })?;
+                return Ok(DnsOutcome::Intercepted(DnsResolutionResult {
+                    egress_binding_id: resolution.egress_binding_id,
+                    addresses,
+                }));
+            }
         }
         let resolution = self.policy.resolve(&query.domain).map_err(|e| match e {
             DomainResolutionError::NoMatch { .. } => DnsPrivacyError::NoEgressBinding,
@@ -56,6 +89,9 @@ impl DnsPrivacyService {
             .map_err(|_| DnsPrivacyError::ResolveFailed)?;
         if addresses.is_empty() {
             return Err(DnsPrivacyError::ResolveFailed);
+        }
+        if let (Some(cache), Some(key)) = (&self.cache, cache_key) {
+            cache.put(key, addresses.clone());
         }
         Ok(DnsOutcome::Intercepted(DnsResolutionResult {
             egress_binding_id: resolution.egress_binding_id,

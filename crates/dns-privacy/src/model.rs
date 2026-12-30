@@ -6,7 +6,7 @@ pub struct DnsQuery {
     pub record_type: DnsRecordType,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DnsRecordType {
     A,
     AAAA,
