@@ -109,6 +109,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dns-leak-detection"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dns-privacy"
 version = "0.1.0"
 dependencies = [
