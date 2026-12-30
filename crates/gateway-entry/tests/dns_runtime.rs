@@ -222,3 +222,84 @@ async fn dns_runtime_rejects_invalid_and_failure_and_releases_port() {
     let rebind = StdUdp::bind(format!("127.0.0.1:{port}"));
     assert!(rebind.is_ok());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dns_runtime_bind_failure_cleans_started_health_tasks() {
+    use gateway_entry::model::{EgressHealthState, HealthRefresher, HealthSchedule, HealthView};
+    use std::future::Future;
+    use std::pin::Pin;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct H;
+    impl gateway_entry::DnsQueryHandler for H {
+        fn handle(&self, _query: &DnsQuery) -> Result<DnsOutcome, DnsPrivacyError> {
+            Ok(DnsOutcome::NotIntercepted)
+        }
+    }
+    struct CountingRefresher(Arc<AtomicUsize>);
+    impl HealthView for CountingRefresher {
+        fn health_status(&self, _egress_id: &str) -> EgressHealthState {
+            EgressHealthState::Healthy
+        }
+    }
+    impl HealthRefresher for CountingRefresher {
+        fn refresh<'a>(
+            &'a self,
+            _egress_ids: &'a [String],
+        ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+            Box::pin(async move {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            })
+        }
+    }
+
+    // occupy dns port
+    let occupied = StdUdp::bind("127.0.0.1:0").unwrap();
+    let dns_port = occupied.local_addr().unwrap().port();
+
+    let policy = domain_egress_policy::DomainEgressPolicy {
+        rules: vec![],
+        default_egress_binding_id: Some("egress-1".to_string()),
+    };
+    let mut cfg = RoutedGatewayEntryConfig::new(
+        "127.0.0.1:0",
+        policy,
+        vec![gateway_entry::EgressBinding::http_proxy(
+            "egress-1",
+            "http://127.0.0.1:1",
+        )],
+    );
+    cfg.dns_runtime = Some(DnsRuntimeSettings {
+        listen_addr: format!("127.0.0.1:{dns_port}"),
+        handler: Arc::new(H),
+    });
+    let calls = Arc::new(AtomicUsize::new(0));
+    let refresher = Arc::new(CountingRefresher(calls.clone()));
+    cfg.health_view = Some(refresher.clone());
+    cfg.health_refresher = Some(refresher);
+    cfg.health_schedule = Some(HealthSchedule {
+        interval: Duration::from_millis(10),
+        egress_ids: vec!["egress-1".to_string()],
+    });
+
+    let connectors = std::collections::HashMap::from([(
+        "egress-1".to_string(),
+        common::FakeEgress::ok_to("egress-1", "127.0.0.1:9".to_string()),
+    )]);
+    let mut entry = GatewayEntry::new(cfg, connectors).unwrap();
+    let err = entry.start().await.unwrap_err();
+    assert!(err.to_string().contains("dns bind failed"));
+
+    // start 失败后应已回滚已启动的 health 任务（无需调用 stop）
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    let after = calls.load(Ordering::Relaxed);
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    let after2 = calls.load(Ordering::Relaxed);
+    assert_eq!(
+        after, after2,
+        "health task should be stopped after failed start"
+    );
+    // 仍可安全 stop
+    entry.stop().await.unwrap();
+    drop(occupied);
+}
