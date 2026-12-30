@@ -1,0 +1,10 @@
+listen_addr = "127.0.0.1:8080"
+
+[policy]
+default_egress_binding_id = "local-egress"
+
+[[egresses]]
+id = "local-egress"
+kind = "http_proxy"
+endpoint = "http://127.0.0.1:3128"
+enabled = true
