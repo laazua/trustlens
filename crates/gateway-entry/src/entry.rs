@@ -12,6 +12,8 @@ pub struct GatewayEntry<C: EgressConnector + 'static> {
     status: Arc<Mutex<GatewayEntryStatus>>,
     shutdown_tx: Option<oneshot::Sender<()>>,
     join: Option<tokio::task::JoinHandle<()>>,
+    health_shutdown_tx: Option<oneshot::Sender<()>>,
+    health_join: Option<tokio::task::JoinHandle<()>>,
     audit: Arc<dyn AuditSink>,
 }
 
@@ -51,6 +53,8 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
             status: Arc::new(Mutex::new(status)),
             shutdown_tx: None,
             join: None,
+            health_shutdown_tx: None,
+            health_join: None,
             audit,
         })
     }
@@ -94,6 +98,28 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
             st.listen_addr = local.to_string();
             st.state = EntryState::Running;
             st.last_error = None;
+        }
+
+        if let (Some(refresher), Some(schedule)) = (
+            self.config.health_refresher.clone(),
+            self.config.health_schedule.clone(),
+        ) {
+            refresher.refresh(&schedule.egress_ids).await;
+            let (health_tx, mut health_rx) = oneshot::channel::<()>();
+            self.health_shutdown_tx = Some(health_tx);
+            let health_join = tokio::spawn(async move {
+                let mut ticker = tokio::time::interval(schedule.interval);
+                ticker.tick().await;
+                loop {
+                    tokio::select! {
+                        _ = &mut health_rx => break,
+                        _ = ticker.tick() => {
+                            refresher.refresh(&schedule.egress_ids).await;
+                        }
+                    }
+                }
+            });
+            self.health_join = Some(health_join);
         }
 
         let (tx, mut rx) = oneshot::channel::<()>();
@@ -170,6 +196,14 @@ impl<C: EgressConnector + 'static> GatewayEntry<C> {
         if let Some(join) = self.join.take() {
             join.await.map_err(|e| EntryError::StopFailed {
                 reason: format!("join failed: {e}"),
+            })?;
+        }
+        if let Some(tx) = self.health_shutdown_tx.take() {
+            let _ = tx.send(());
+        }
+        if let Some(join) = self.health_join.take() {
+            join.await.map_err(|e| EntryError::StopFailed {
+                reason: format!("health join failed: {e}"),
             })?;
         }
         let mut st = self.status.lock().unwrap();

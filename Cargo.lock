@@ -229,6 +229,7 @@ dependencies = [
  "domain-egress-policy",
  "egress-binding",
  "egress-geo-policy",
+ "egress-health",
  "egress-load-balance",
  "egress-rotation",
  "serde",

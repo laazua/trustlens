@@ -1,5 +1,8 @@
 use crate::egress::HttpProxyConnector;
-use crate::model::{EgressBinding, EgressKind, GeoFilterConfig, RoutedGatewayEntryConfig};
+use crate::health::{EndpointHealthProbe, HealthCheckerView};
+use crate::model::{
+    EgressBinding, EgressKind, GeoFilterConfig, HealthSchedule, RoutedGatewayEntryConfig,
+};
 use crate::{LoadBalanceCandidateSelector, RotationCandidateSelector};
 use domain_egress_policy::{AllowlistRule, DomainEgressPolicy, TargetAllowlist};
 use egress_geo_policy::{GeoNode, GeoRule};
@@ -21,6 +24,15 @@ pub struct GatewayConfig {
     pub candidate_selector: Option<String>,
     #[serde(default)]
     pub geo_filter: Option<GeoFilterFileConfig>,
+    #[serde(default)]
+    pub health_check: Option<HealthCheckConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct HealthCheckConfig {
+    pub interval_ms: u64,
+    pub timeout_ms: u64,
+    pub egress_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -264,6 +276,47 @@ impl GatewayConfig {
                 }
             }
         }
+        if let Some(hc) = &self.health_check {
+            if hc.interval_ms == 0 {
+                return Err(ConfigError::Invalid {
+                    field: "health_check.interval_ms".to_string(),
+                    reason: "must be > 0".to_string(),
+                });
+            }
+            if hc.timeout_ms == 0 {
+                return Err(ConfigError::Invalid {
+                    field: "health_check.timeout_ms".to_string(),
+                    reason: "must be > 0".to_string(),
+                });
+            }
+            if hc.egress_ids.is_empty() {
+                return Err(ConfigError::Invalid {
+                    field: "health_check.egress_ids".to_string(),
+                    reason: "must not be empty".to_string(),
+                });
+            }
+            let mut seen = std::collections::HashSet::new();
+            for id in &hc.egress_ids {
+                if id.trim().is_empty() {
+                    return Err(ConfigError::Invalid {
+                        field: "health_check.egress_ids".to_string(),
+                        reason: "must not contain empty id".to_string(),
+                    });
+                }
+                if !seen.insert(id.as_str()) {
+                    return Err(ConfigError::Invalid {
+                        field: "health_check.egress_ids".to_string(),
+                        reason: format!("duplicate egress id `{id}`"),
+                    });
+                }
+                if !egress_ids.contains(id.as_str()) {
+                    return Err(ConfigError::Invalid {
+                        field: "health_check.egress_ids".to_string(),
+                        reason: format!("unknown egress id `{id}`"),
+                    });
+                }
+            }
+        }
         Ok(())
     }
 
@@ -342,6 +395,27 @@ impl GatewayConfig {
                 })
                 .collect(),
         });
+
+        if let Some(hc) = &self.health_check {
+            let mut endpoints = HashMap::new();
+            for e in &self.egresses {
+                if hc.egress_ids.iter().any(|id| id == &e.id) {
+                    endpoints.insert(e.id.clone(), e.endpoint.clone());
+                }
+            }
+            let probe = EndpointHealthProbe::new(
+                endpoints,
+                std::time::Duration::from_millis(hc.timeout_ms),
+            );
+            let checker = Arc::new(egress_health::HealthChecker::new(probe));
+            let view = Arc::new(HealthCheckerView::new(checker));
+            cfg.health_view = Some(view.clone());
+            cfg.health_refresher = Some(view);
+            cfg.health_schedule = Some(HealthSchedule {
+                interval: std::time::Duration::from_millis(hc.interval_ms),
+                egress_ids: hc.egress_ids.clone(),
+            });
+        }
 
         Ok((cfg, connectors))
     }

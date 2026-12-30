@@ -61,6 +61,8 @@ pub fn validate_config(cfg: &AppIsolationConfig) -> Result<(), ChannelConfigErro
             allowlist: None,
             failover: None,
             health_view: None,
+            health_schedule: None,
+            health_refresher: None,
             candidate_selector: None,
             geo_filter: None,
         };

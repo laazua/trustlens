@@ -1,5 +1,8 @@
 use std::fmt;
+use std::future::Future;
 use std::net::SocketAddr;
+use std::pin::Pin;
+use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GatewayEntryConfig {
@@ -35,6 +38,19 @@ pub enum EgressHealthState {
 
 pub trait HealthView: Send + Sync {
     fn health_status(&self, egress_id: &str) -> EgressHealthState;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HealthSchedule {
+    pub interval: Duration,
+    pub egress_ids: Vec<String>,
+}
+
+pub trait HealthRefresher: Send + Sync {
+    fn refresh<'a>(
+        &'a self,
+        egress_ids: &'a [String],
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 }
 
 pub trait CandidateSelector: Send + Sync {
@@ -80,6 +96,8 @@ pub struct RoutedGatewayEntryConfig {
     pub allowlist: Option<domain_egress_policy::TargetAllowlist>,
     pub failover: Option<FailoverConfig>,
     pub health_view: Option<std::sync::Arc<dyn HealthView>>,
+    pub health_schedule: Option<HealthSchedule>,
+    pub health_refresher: Option<std::sync::Arc<dyn HealthRefresher>>,
     pub candidate_selector: Option<std::sync::Arc<dyn CandidateSelector>>,
     pub geo_filter: Option<GeoFilterConfig>,
 }
@@ -96,6 +114,11 @@ impl std::fmt::Debug for RoutedGatewayEntryConfig {
             .field(
                 "health_view",
                 &self.health_view.as_ref().map(|_| "<HealthView>"),
+            )
+            .field("health_schedule", &self.health_schedule)
+            .field(
+                "health_refresher",
+                &self.health_refresher.as_ref().map(|_| "<HealthRefresher>"),
             )
             .field(
                 "candidate_selector",
@@ -123,6 +146,8 @@ impl RoutedGatewayEntryConfig {
             allowlist: None,
             failover: None,
             health_view: None,
+            health_schedule: None,
+            health_refresher: None,
             candidate_selector: None,
             geo_filter: None,
         }

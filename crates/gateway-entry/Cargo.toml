@@ -14,6 +14,7 @@ domain-egress-policy = { path = "../domain-egress-policy" }
 egress-geo-policy = { path = "../egress-geo-policy" }
 egress-rotation = { path = "../egress-rotation" }
 egress-load-balance = { path = "../egress-load-balance" }
+egress-health = { path = "../egress-health" }
 
 [[bin]]
 name = "gateway-entry"

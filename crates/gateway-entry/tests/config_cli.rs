@@ -463,3 +463,83 @@ country_code = "US"
     assert!(us_calls.lock().unwrap().is_empty());
     entry.stop().await.unwrap();
 }
+
+#[test]
+fn loads_valid_health_check_config_and_wires_runtime() {
+    let toml = format!(
+        r#"{}
+[health_check]
+interval_ms = 250
+timeout_ms = 100
+egress_ids = ["egress-1"]
+"#,
+        minimal_toml()
+    );
+    let path = write_temp("health-ok", &toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    let hc = cfg.health_check.as_ref().expect("health_check parsed");
+    assert_eq!(hc.interval_ms, 250);
+    assert_eq!(hc.timeout_ms, 100);
+    assert_eq!(hc.egress_ids, vec!["egress-1".to_string()]);
+
+    let (routed, _) = cfg.into_runtime().unwrap();
+    assert!(routed.health_view.is_some());
+    let schedule = routed.health_schedule.expect("schedule set");
+    assert_eq!(schedule.interval, std::time::Duration::from_millis(250));
+    assert_eq!(schedule.egress_ids, vec!["egress-1".to_string()]);
+}
+
+#[test]
+fn default_config_disables_health_check() {
+    let path = write_temp("health-default", minimal_toml());
+    let cfg = GatewayConfig::load(&path).unwrap();
+    assert!(cfg.health_check.is_none());
+    let (routed, _) = cfg.into_runtime().unwrap();
+    assert!(routed.health_view.is_none());
+    assert!(routed.health_schedule.is_none());
+}
+
+#[test]
+fn rejects_invalid_health_check_configs() {
+    let cases = [
+        (
+            "interval",
+            "interval_ms = 0\ntimeout_ms = 100\negress_ids = [\"egress-1\"]",
+            "health_check.interval_ms",
+        ),
+        (
+            "timeout",
+            "interval_ms = 100\ntimeout_ms = 0\negress_ids = [\"egress-1\"]",
+            "health_check.timeout_ms",
+        ),
+        (
+            "empty",
+            "interval_ms = 100\ntimeout_ms = 100\negress_ids = []",
+            "health_check.egress_ids",
+        ),
+        (
+            "unknown",
+            "interval_ms = 100\ntimeout_ms = 100\negress_ids = [\"missing\"]",
+            "health_check.egress_ids",
+        ),
+        (
+            "duplicate",
+            "interval_ms = 100\ntimeout_ms = 100\negress_ids = [\"egress-1\", \"egress-1\"]",
+            "health_check.egress_ids",
+        ),
+        (
+            "blank",
+            "interval_ms = 100\ntimeout_ms = 100\negress_ids = [\"  \"]",
+            "health_check.egress_ids",
+        ),
+    ];
+    for (name, section, expected_field) in cases {
+        let toml = format!("{}\n[health_check]\n{}\n", minimal_toml(), section);
+        let path = write_temp(&format!("health-bad-{name}"), &toml);
+        let err = GatewayConfig::load(&path).unwrap_err();
+        match err {
+            ConfigError::Invalid { field, .. } => assert_eq!(field, expected_field, "case {name}"),
+            other => panic!("case {name}: unexpected {other:?}"),
+        }
+    }
+}
