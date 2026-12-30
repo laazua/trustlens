@@ -16,4 +16,5 @@ members = [
   "crates/dns-pollution-detection",
   "crates/dns-policy",
   "crates/dns-log-control",
+  "crates/ipv6-dns-management",
 ]
