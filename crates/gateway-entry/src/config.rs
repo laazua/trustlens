@@ -28,6 +28,8 @@ pub struct GatewayConfig {
     pub health_check: Option<HealthCheckConfig>,
     #[serde(default)]
     pub dns_privacy: Option<dns_privacy::DnsPrivacyConfig>,
+    #[serde(default)]
+    pub encrypted_dns: Option<encrypted_dns::EncryptedDnsUpstreamConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -331,6 +333,16 @@ impl GatewayConfig {
                     field: "dns_privacy".to_string(),
                     reason: other.to_string(),
                 },
+            })?;
+        }
+        if let Some(enc) = &self.encrypted_dns {
+            enc.validate().map_err(|e| match e {
+                encrypted_dns::EncryptedDnsError::InvalidConfig { field, reason } => {
+                    ConfigError::Invalid {
+                        field: format!("encrypted_dns.{field}"),
+                        reason,
+                    }
+                }
             })?;
         }
         Ok(())

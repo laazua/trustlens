@@ -602,3 +602,50 @@ fn rejects_invalid_dns_privacy_configs() {
         }
     }
 }
+
+#[test]
+fn loads_valid_encrypted_dns_config() {
+    let toml = format!(
+        r#"{}
+
+[encrypted_dns]
+kind = "doh"
+endpoint = "https://dns.example.test/dns-query"
+server_name = "dns.example.test"
+timeout_ms = 1000
+"#,
+        minimal_toml()
+    );
+    let path = write_temp("encdns-ok", &toml);
+    let cfg = GatewayConfig::load(&path).unwrap();
+    let enc = cfg.encrypted_dns.as_ref().expect("encrypted_dns parsed");
+    assert_eq!(enc.server_name, "dns.example.test");
+}
+
+#[test]
+fn default_config_has_no_encrypted_dns() {
+    let path = write_temp("encdns-default", minimal_toml());
+    let cfg = GatewayConfig::load(&path).unwrap();
+    assert!(cfg.encrypted_dns.is_none());
+}
+
+#[test]
+fn rejects_invalid_encrypted_dns_config() {
+    let toml = format!(
+        r#"{}
+
+[encrypted_dns]
+kind = "doh"
+endpoint = "http://dns.example.test/dns-query"
+server_name = "dns.example.test"
+timeout_ms = 1000
+"#,
+        minimal_toml()
+    );
+    let path = write_temp("encdns-bad", &toml);
+    let err = GatewayConfig::load(&path).unwrap_err();
+    match err {
+        ConfigError::Invalid { field, .. } => assert!(field.starts_with("encrypted_dns")),
+        other => panic!("unexpected {other:?}"),
+    }
+}

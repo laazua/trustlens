@@ -153,6 +153,15 @@ name = "egress-rotation"
 version = "0.1.0"
 
 [[package]]
+name = "encrypted-dns"
+version = "0.1.0"
+dependencies = [
+ "dns-privacy",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -243,6 +252,7 @@ dependencies = [
  "egress-health",
  "egress-load-balance",
  "egress-rotation",
+ "encrypted-dns",
  "serde",
  "thiserror",
  "tokio",
