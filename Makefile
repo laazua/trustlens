@@ -6,7 +6,7 @@ PLATFORM := $(shell uname -s | tr '[:upper:]' '[:lower:]')-$(shell uname -m)
 BIN := target/release/gateway-entry
 ARCHIVE := dist/gateway-entry-$(VERSION)-$(PLATFORM).tar.gz
 
-.PHONY: help fmt fmt-check test check build package e2e clean
+.PHONY: help fmt fmt-check test check build package e2e clean verify
 
 help: ## 显示可用目标
 	@awk 'BEGIN { FS = ":.*## " } /^[a-zA-Z0-9_-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -36,3 +36,6 @@ e2e: ## 运行本地端到端验收
 
 clean: ## 清理打包产物
 	rm -rf dist
+
+verify: ## 自动验证 Makefile 关键目标
+	bash scripts/verify-makefile.sh
