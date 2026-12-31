@@ -28,4 +28,5 @@ members = [
   "crates/data-deletion",
   "crates/data-collection-transparency",
   "crates/leak-alert",
+  "crates/kill-switch",
 ]

@@ -612,6 +612,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "kill-switch"
+version = "0.1.0"
+dependencies = [
+ "dns-leak-detection",
+ "leak-alert",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "leak-alert"
 version = "0.1.0"
 dependencies = [

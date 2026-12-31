@@ -1,14 +1,22 @@
 use dns_leak_detection::{DnsLeakEvidence, DnsLeakStatus, detect};
+use kill_switch::{KillSwitchPolicy, decide};
 use leak_alert::{AlertReport, AlertStatus, LeakEvent, to_alert_report};
+use serde::Serialize;
 use std::io::{self, Read};
+
+#[derive(Serialize)]
+struct RuntimeOutput {
+    report: AlertReport,
+    decision: kill_switch::KillSwitchDecision,
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "leak-alert-check: 读取 DNS 泄漏证据 JSON(stdin 或 --input <json>)，输出告警报告 JSON"
+            "leak-alert-check: 读取 DNS 泄漏证据 JSON(stdin 或 --input <json>)，输出告警报告与阻断决策 JSON"
         );
-        println!("退出码: 0=ok, 2=leak_detected, 3=invalid/unknown");
+        println!("退出码: 0=ok/allow, 2=leak_detected/block, 3=invalid/block");
         return;
     }
     let input = match read_input(&args) {
@@ -38,8 +46,10 @@ fn main() {
             }
         }
     };
-    println!("{}", serde_json::to_string(&report).unwrap());
-    std::process::exit(match report.status {
+    let decision = decide(&KillSwitchPolicy::default(), &report);
+    let out = RuntimeOutput { report, decision };
+    println!("{}", serde_json::to_string(&out).unwrap());
+    std::process::exit(match out.report.status {
         AlertStatus::Ok => 0,
         AlertStatus::LeakDetected => 2,
         AlertStatus::Invalid => 3,
@@ -69,7 +79,9 @@ fn exit_invalid(msg: &str) -> ! {
         status: AlertStatus::Invalid,
         alerts: vec![],
     };
+    let decision = decide(&KillSwitchPolicy::default(), &report);
+    let out = RuntimeOutput { report, decision };
     eprintln!("{}", msg);
-    println!("{}", serde_json::to_string(&report).unwrap());
+    println!("{}", serde_json::to_string(&out).unwrap());
     std::process::exit(3);
 }
