@@ -102,6 +102,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "data-collection-transparency"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "data-deletion"
 version = "0.1.0"
 dependencies = [

@@ -26,4 +26,5 @@ members = [
   "crates/config-encryption",
   "crates/key-isolation",
   "crates/data-deletion",
+  "crates/data-collection-transparency",
 ]
