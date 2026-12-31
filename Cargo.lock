@@ -102,6 +102,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "data-deletion"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"

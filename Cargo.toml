@@ -25,4 +25,5 @@ members = [
   "crates/temporary-session",
   "crates/config-encryption",
   "crates/key-isolation",
+  "crates/data-deletion",
 ]
