@@ -23,4 +23,5 @@ members = [
   "crates/log-anonymization",
   "crates/sensitive-data-masking",
   "crates/temporary-session",
+  "crates/config-encryption",
 ]
