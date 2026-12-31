@@ -21,4 +21,5 @@ members = [
   "crates/log-minimization",
   "crates/log-lifecycle",
   "crates/log-anonymization",
+  "crates/sensitive-data-masking",
 ]
