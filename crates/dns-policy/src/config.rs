@@ -71,3 +71,33 @@ pub fn normalize_domain(input: &str) -> Option<String> {
     let d = input.trim().trim_end_matches('.').to_ascii_lowercase();
     if d.is_empty() { None } else { Some(d) }
 }
+
+use crate::model::{DomainAccessAction, DomainAccessPolicy, DomainAccessRule};
+
+impl DomainAccessPolicy {
+    pub fn validate(&self) -> Result<(), DnsPolicyError> {
+        let mut seen = std::collections::HashSet::new();
+        for rule in &self.rules {
+            let domain = normalize_domain(&rule.domain)
+                .ok_or_else(|| DnsPolicyError::InvalidDomain(rule.domain.clone()))?;
+            if !seen.insert(domain.clone()) {
+                return Err(DnsPolicyError::Conflict(domain));
+            }
+            let _ = rule.action;
+        }
+        // default_action always valid (enum)
+        let _ = self.default_action;
+        Ok(())
+    }
+
+    pub fn normalized_rules(&self) -> Result<Vec<(String, DomainAccessRule)>, DnsPolicyError> {
+        self.validate()?;
+        let mut out = Vec::new();
+        for rule in &self.rules {
+            let domain = normalize_domain(&rule.domain)
+                .ok_or_else(|| DnsPolicyError::InvalidDomain(rule.domain.clone()))?;
+            out.push((domain, rule.clone()));
+        }
+        Ok(out)
+    }
+}
