@@ -66,3 +66,13 @@ fn rejects_invalid_policy() {
     assert!(dup.validate().is_err());
     assert!(anonymize(&dup, &[f("user_id", "alice")]).is_err());
 }
+
+#[test]
+fn debug_does_not_leak_scope_key() {
+    let policy = p(b"super-secret", &["user_id"]);
+    let dbg = format!("{:?}", policy);
+    assert!(!dbg.contains("super-secret"));
+    assert!(!dbg.contains("115")); // 's' byte, avoid accidental leak
+    assert!(dbg.contains("scope_key"));
+    assert!(dbg.contains("[REDACTED]"));
+}
