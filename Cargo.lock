@@ -612,6 +612,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "leak-alert"
+version = "0.1.0"
+dependencies = [
+ "dns-leak-detection",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
