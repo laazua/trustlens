@@ -18,4 +18,5 @@ members = [
   "crates/dns-log-control",
   "crates/ipv6-dns-management",
   "crates/no-content-logs",
+  "crates/log-minimization",
 ]
